@@ -10,6 +10,8 @@ folder / method                 GPUs  local t  code    mrhs  nt_chunk  expected 
 3node/method_2_mrhs1              24       6   asis       1      1        ~15
 4node                              -       -   -          -      -        not possible with a t-only grid (144/32 = 4.5): see 4node/README.txt
 
+Compare every run with a reference: ../compare_node_tests_delta.py (from final_decision_for_production_delta/: python compare_node_tests_delta.py --ens a06m310).
+
 How to test one method (Delta, from its folder):
     mkdir -p logs && BOOST_DIRECTION=x sbatch <the .sh in that folder>          (cfg_list[0..4] = cfgs 1002 .. 1026; others: ICFG=5 BOOST_DIRECTION=x sbatch ...)
     The job measures five cfgs with 24 sources each (3 t_src x 2 x 2 x 2, test statistics; production 3072) in at most 2 h (#SBATCH --time);

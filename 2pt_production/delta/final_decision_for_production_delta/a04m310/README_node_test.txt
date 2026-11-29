@@ -10,6 +10,8 @@ folder / method                 GPUs  local t  code             mrhs  nt_chunk  
 4node/method_2_lean               32       6   lean                1      1        ~30
 mass -0.022 and c_SW 1.029 in the a04 setups are TEST VALUES (memory and time do not depend on them): set them after the a04 tuning.
 
+Compare every run with a reference: ../compare_node_tests_delta.py (from final_decision_for_production_delta/: python compare_node_tests_delta.py --ens a04m310).
+
 How to test one method (Delta, from its folder):
     mkdir -p logs && BOOST_DIRECTION=x sbatch <the .sh in that folder>          (cfg_list[0..4] = cfgs 1002 .. 1026; others: ICFG=5 BOOST_DIRECTION=x sbatch ...)
     The job measures five cfgs with 24 sources each (3 t_src x 2 x 2 x 2, test statistics; production 3072) in at most 2 h (#SBATCH --time);
