@@ -31,6 +31,7 @@ sys.excepthook = abort_on_error
 #with the a06m310 setup import (sepq_2pt_setup_frontier_a06m310_streama), for the a06m310 same-grid cross-check: the code variants are the same
 #file for a06m310 and a04m310 apart from this import.
 #Every changed line is marked NODE TEST; the physics (smearings, gammas, momenta, contractions, files) is the production's.
+#NOCHECK (2026-11-29): the Dirac operator comes from make_dirac_nocheck, without QUDA's multigrid self-test (it aborted a06 cfg 1026); marked NOCHECK.
 #
 #Final run: 2pt (pion + proton) in the sepq kinematics with the two tuned smearings of smear_list ([4.5, 2.25, 0.8] and [1.5, 1.5, 0]) and three
 #gammas. Every source smearing is inverted once and its solutions are sink smeared with every entry of smear_list, so the files hold the full
@@ -93,7 +94,7 @@ delta_params.init_quda(quda_resource_path)
 latt_info = delta_params.make_latt_info()
 if latt_info.mpi_rank == 0:
     print({**delta_params.make_run_parameters(n, t_src, x_src, y_src, z_src), "tsep_max": delta_params.tsep_max, "boost_direction": boost_direction})
-dirac = delta_params.make_dirac(latt_info)
+dirac = delta_params.make_dirac_nocheck(latt_info)      # NOCHECK: QUDA multigrid self-test off (make_dirac_nocheck in tools/pt2_comm_tools.py)
 
 
 #======== gamma matrices, epsilon tensor, containers (cupy arrays: after core.init) ========

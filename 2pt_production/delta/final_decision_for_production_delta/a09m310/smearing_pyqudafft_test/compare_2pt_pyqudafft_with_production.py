@@ -6,8 +6,9 @@
 #    python compare_2pt_pyqudafft_with_production.py --test grid2211_pyqudafft     the x-y split run, if it is done later
 #It only reads. For every cfg that both jobs have finished (12 .h5 files each) it compares pt2_forward and pt2_backward number by number, and
 #checks that the other datasets (q_list, momentum_list, ...) are equal. Printed per cfg: how many numbers, whether they are equal bit for bit,
-#and the largest relative difference of a single number, |new - old| / |old|. Verdict: IDENTICAL if every number is equal bit for bit, SAME if
-#the largest relative difference is below --threshold (1e-6), DIFFERENT otherwise.
+#the largest relative difference of a single number, |new - old| / |old|, and the largest difference of a whole array, max|new - old| / max|old|.
+#Verdict: IDENTICAL if every number is equal bit for bit, SAME if the largest whole-array difference is below --threshold (1e-6), DIFFERENT
+#otherwise (on another grid a near-zero number can differ by much more relatively while its array agrees to the solver precision).
 #Expected for grid1114_pyqudafft: IDENTICAL (on this grid the PyQUDA FFT smearing does the same arithmetic; the CPU mock was bit for bit).
 #Another grid changes the solver, the gauge fixing and the sums: 1e-9 to 1e-7 would be a solver-level difference, anything larger a real one.
 import argparse
@@ -32,6 +33,7 @@ print(f"reference: {ref_dir}")
 print(f"test:      {test_dir}")
 
 worst = 0.0
+worst_arr = 0.0
 n_total = 0
 all_bitwise = True
 compared = []
@@ -43,7 +45,7 @@ for ref_cfg_dir in ref_cfg_dirs:
         print(f"{rel}: not finished by both jobs ({len(ref_files)} and {len(test_files)} of 12 .h5 files), not compared")
         continue
     assert [os.path.basename(f) for f in ref_files] == [os.path.basename(f) for f in test_files], f"{rel}: the file names differ"
-    n, bitwise, max_rel = 0, True, 0.0
+    n, bitwise, max_rel, max_arr = 0, True, 0.0, 0.0
     for ref_file, test_file in zip(ref_files, test_files):
         with h5py.File(ref_file, "r") as f_ref, h5py.File(test_file, "r") as f_test:
             assert sorted(f_ref.keys()) == sorted(f_test.keys()), f"{test_file}: other datasets than in {ref_file}"
@@ -61,17 +63,18 @@ for ref_cfg_dir in ref_cfg_dirs:
                 bitwise = bitwise and np.array_equal(new, old)
                 nonzero = old != 0
                 max_rel = max(max_rel, float((abs(new - old)[nonzero] / abs(old)[nonzero]).max()))
-    print(f"{rel}: {n} numbers, bit for bit {'yes' if bitwise else 'no'}, largest |new - old| / |old| {max_rel:.3e}")
-    worst, n_total, all_bitwise = max(worst, max_rel), n_total + n, all_bitwise and bitwise
+                max_arr = max(max_arr, float(abs(new - old).max() / abs(old).max()))
+    print(f"{rel}: {n} numbers, bit for bit {'yes' if bitwise else 'no'}, largest |new - old| / |old| {max_rel:.3e}, largest array max|new - old| / max|old| {max_arr:.3e}")
+    worst, worst_arr, n_total, all_bitwise = max(worst, max_rel), max(worst_arr, max_arr), n_total + n, all_bitwise and bitwise
     compared.append(os.path.basename(ref_cfg_dir))
 
 assert n_total > 0, "no cfg is finished by both jobs yet"
 print(f"\ncompared {n_total} complex numbers in {len(compared)} cfgs: {' '.join(compared)}")
-print(f"all equal bit for bit: {'yes' if all_bitwise else 'no'};  largest relative difference of one number: {worst:.3e}")
+print(f"all equal bit for bit: {'yes' if all_bitwise else 'no'};  largest relative difference of one number: {worst:.3e};  of a whole array: {worst_arr:.3e}")
 if all_bitwise:
     print("VERDICT: IDENTICAL (every number equal bit for bit)")
-elif worst < args.threshold:
-    print(f"VERDICT: SAME (not bit for bit, but every number agrees to better than {args.threshold:g})")
+elif worst_arr < args.threshold:
+    print(f"VERDICT: SAME (not bit for bit, but every array agrees to better than {args.threshold:g} of its largest number)")
 else:
-    print(f"VERDICT: DIFFERENT (a number differs by more than {args.threshold:g})")
+    print(f"VERDICT: DIFFERENT (an array differs by more than {args.threshold:g} of its largest number)")
     sys.exit(1)

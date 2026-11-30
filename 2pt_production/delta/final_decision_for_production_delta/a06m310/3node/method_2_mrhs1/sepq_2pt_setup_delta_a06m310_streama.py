@@ -36,7 +36,7 @@ delta_params.multigrid = [[4, 4, 4, 3], [2, 2, 2, 1]]        # NODE TEST: local 
 delta_params.mrhs = 1                                    # NODE TEST: columns solved together (default 12); each one costs QUDA and PyQUDA workspace
 
 #Coulomb gauge fixing by overrelaxation, then one HYP step
-delta_params.gauge_fix_Nsteps = 25000
+delta_params.gauge_fix_Nsteps = 80000
 delta_params.gauge_fix_verbose_interval = 500
 delta_params.gauge_fix_relax_boost = 1.7
 delta_params.gauge_fix_tolerance = 1e-12

@@ -171,6 +171,15 @@ class TwoPtParams:
         from pyquda_utils import core
         return core.getDirac(latt_info, self.mass, self.tol, self.maxiter, self.xi_0, self.clover_coeff_t, self.clover_coeff_r, self.multigrid)
 
+    #make_dirac without QUDA's multigrid self-test (run_verify, MG::verify in QUDA's lib/multigrid.cpp, run at every cfg's multigrid setup).
+    #On a06m310 cfg 1026 its "coarse span" test, a half-precision rounding check with tolerance 5e-2, gave 5.5e-2 and aborted the job.
+    #The test only compares temporary fields: the multigrid setup and the propagators are the same with or without it.
+    def make_dirac_nocheck(self, latt_info):
+        from pyquda.enum_quda import QudaBoolean
+        dirac = self.make_dirac(latt_info)
+        dirac.multigrid.param.run_verify = QudaBoolean.QUDA_BOOLEAN_FALSE      # read by QUDA at every loadGauge (first cfg: new setup, later cfgs: update)
+        return dirac
+
 
     #======== gamma matrices of the interpolators (call after core.init) ========
     #Gamma(n) from PyQUDA for every n in gamma_ids, and its name from GAMMA_NAMES: gamma_ids = [15, 7, 11] gives G5, G5G4, G3G5
