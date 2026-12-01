@@ -37,4 +37,4 @@ local_analysis/final_production_delta/AI_assisted_matrix_element_analysis/DESIGN
 local_analysis/final_analysis/*
 !local_analysis/final_analysis/*.ipynb
 
-2PT_simple
+2PT_simple/
