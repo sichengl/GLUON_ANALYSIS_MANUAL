@@ -36,3 +36,5 @@ local_analysis/final_production_delta/AI_assisted_matrix_element_analysis/DESIGN
 # final analysis: only the two notebooks go to github;  plans, PDFs, scripts and run folders stay on the laptop (2026-11-22)
 local_analysis/final_analysis/*
 !local_analysis/final_analysis/*.ipynb
+
+2PT_simple
