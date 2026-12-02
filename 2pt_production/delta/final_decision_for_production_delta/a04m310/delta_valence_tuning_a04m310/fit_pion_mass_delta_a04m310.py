@@ -20,7 +20,7 @@ T = 192                             # time extent of the lattice
 N_TSRC = 8                          # t_src per cfg in the setup: a cfg is used only when all of them are saved
 FIT_TMIN, FIT_TMAX = 25, 80         # window of the cosh fit on the folded correlator (tau = 0 .. 96)
 TARGET_AMPI = 0.068                 # sea pion of a04m310 in lattice units: 315 MeV x 0.04259 fm / 197.327 MeV fm (MILC, arXiv:1712.09262 Tables 1 and 9)
-MASSES_IN_CHIRAL_FIT = None         # None: every mass found; or a list, e.g. [-0.020, -0.022, -0.024] (the other masses are still shown, open symbols)
+MASSES_IN_CHIRAL_FIT = None         # None: the masses complete on the most cfgs (a mass still running is shown, not fitted); or a list, e.g. [-0.020, -0.022, -0.024]
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--data", type=str, default="/work/hdd/biqz/sliu54/2pt_production/a04m310_valence_tuning")    # out_dir of the setup
@@ -56,21 +56,33 @@ for m in masses:
         f"{sorted(c for c, v in corr_by_mass[m].items() if len(v) == N_TSRC)}")
 say(f"largest |Im C| / |Re C| of any number: {max_imag:.1e} (should be ~0: the pion correlator is real)")
 
-#the cfgs used: complete at every mass
-cfgs = sorted(set.intersection(*[{c for c, v in corr_by_mass[m].items() if len(v) == N_TSRC} for m in masses]))
+#the masses of the chiral fit and their cfgs: the cfgs complete at every one of them, so that a jackknife sample leaves out the same cfg everywhere;
+#a mass outside the fit uses its own complete cfgs
+complete = {m: sorted(c for c, v in corr_by_mass[m].items() if len(v) == N_TSRC) for m in masses}
+if MASSES_IN_CHIRAL_FIT is None:
+    fit_masses = [m for m in masses if len(complete[m]) == max(len(v) for v in complete.values())]
+else:
+    fit_masses = sorted(MASSES_IN_CHIRAL_FIT)
+assert all(m in masses for m in fit_masses), f"MASSES_IN_CHIRAL_FIT {fit_masses}: not all of them were measured ({masses})"
+cfgs = sorted(set.intersection(*[set(complete[m]) for m in fit_masses]))
 n_cfg = len(cfgs)
-assert n_cfg >= 2, f"only {n_cfg} cfgs are complete at every mass: not enough for a jackknife"
-say(f"cfgs used (complete at every mass): {n_cfg}: {cfgs}")
+assert n_cfg >= 2, f"only {n_cfg} cfgs are complete at every mass of the fit {fit_masses}: not enough for a jackknife"
+say(f"masses in the chiral fit: {fit_masses}; their common complete cfgs: {n_cfg}: {cfgs}")
+cfgs_of = {m: (cfgs if m in fit_masses else complete[m]) for m in masses}
+for m in masses:
+    if m not in fit_masses:
+        say(f"    m = {m:+.4f} is not in the chiral fit (shown with its own {len(complete[m])} complete cfgs)")
 
 #plaquette check: the same cfg must give the same plaquette at every mass; two cfgs with the same plaquette would be the same gauge field
-for c in cfgs:
-    p = [plaquette[(m, c)] for m in masses]
+all_cfgs = sorted(set().union(*[set(complete[m]) for m in masses]))
+for c in all_cfgs:
+    p = [plaquette[(m, c)] for m in masses if (m, c) in plaquette]
     assert max(p) - min(p) < 1e-10, f"cfg {c}: different HYP plaquettes at different masses {p}"
-plaq_cfg = np.array([plaquette[(masses[0], c)] for c in cfgs])            # (n_cfg,)
-for i in range(n_cfg):
-    for j in range(i + 1, n_cfg):
+plaq_cfg = np.array([[plaquette[(m, c)] for m in masses if (m, c) in plaquette][0] for c in all_cfgs])      # (number of cfgs,)
+for i in range(len(all_cfgs)):
+    for j in range(i + 1, len(all_cfgs)):
         if abs(plaq_cfg[i] - plaq_cfg[j]) < 1e-10:
-            say(f"WARNING: cfgs {cfgs[i]} and {cfgs[j]} have the same HYP plaquette {plaq_cfg[i]:.12f}: probably the same gauge field")
+            say(f"WARNING: cfgs {all_cfgs[i]} and {all_cfgs[j]} have the same HYP plaquette {plaq_cfg[i]:.12f}: probably the same gauge field")
 say(f"mean HYP plaquette {plaq_cfg.mean():.9f} -> c_SW = P^(-3/4) = {plaq_cfg.mean()**-0.75:.6f} (runs used {CSW})")
 
 
@@ -129,22 +141,25 @@ meff_plot = {}                                                   # mass -> (cent
 say(f"\ncosh fit A cosh(M (T/2 - tau)) on tau {FIT_TMIN} .. {FIT_TMAX} ({len(window)} points, 2 parameters, uncorrelated chi^2)")
 say(f"    {'m':>8s} {'kappa':>9s} {'a M_pi':>16s} {'chi2/dof':>9s} {'M_pi L':>7s}")
 for m in masses:
-    C = np.array([np.mean(corr_by_mass[m][c], axis=0) for c in cfgs])          # (n_cfg, T): mean over the t_src of each cfg
-    Cf = 0.5 * (C[:, taus] + C[:, (T - taus) % T])                              # (n_cfg, half+1): folded
-    jk = (Cf.sum(axis=0) - Cf) / (n_cfg - 1)                                    # (n_cfg, half+1): jackknife samples
+    n = len(cfgs_of[m])                                                         # n_cfg for a mass in the chiral fit
+    if n < 2:
+        say(f"    {m:+8.4f}: only {n} complete cfgs, no fit")
+        continue
+    C = np.array([np.mean(corr_by_mass[m][c], axis=0) for c in cfgs_of[m]])    # (n, T): mean over the t_src of each cfg
+    Cf = 0.5 * (C[:, taus] + C[:, (T - taus) % T])                              # (n, half+1): folded
+    jk = (Cf.sum(axis=0) - Cf) / (n - 1)                                        # (n, half+1): jackknife samples
     center = Cf.mean(axis=0)                                                    # (half+1,)
     sigma = jk_error(jk)                                                        # (half+1,)
     M_c, A_c, x2 = fit_cosh(center[window], sigma[window])
-    M_k = np.array([fit_cosh(jk[k][window], sigma[window])[0] for k in range(n_cfg)])     # (n_cfg,)
+    M_k = np.array([fit_cosh(jk[k][window], sigma[window])[0] for k in range(n)])         # (n,)
     ampi_central[m], ampi_jk[m] = M_c, M_k
-    meff_k = np.array([cosh_meff(jk[k]) for k in range(n_cfg)])                # (n_cfg, half)
+    meff_k = np.array([cosh_meff(jk[k]) for k in range(n)])                    # (n, half)
     meff_plot[m] = (cosh_meff(center), jk_error(meff_k))
-    say(f"    {m:+8.4f} {1 / (2 * (m + 4)):9.6f} {M_c:9.5f}({jk_error(M_k[:, None])[0]:.5f}) {x2 / (len(window) - 2):9.2f} {M_c * 64:7.2f}")
+    say(f"    {m:+8.4f} {1 / (2 * (m + 4)):9.6f} {M_c:9.5f}({jk_error(M_k[:, None])[0]:.5f}) {x2 / (len(window) - 2):9.2f} {M_c * 64:7.2f}   ({n} cfgs)")
+fitted = [m for m in masses if m in ampi_central]                # the masses with a pion mass (2 or more complete cfgs)
 
 
 #======== chiral fit: (a M_pi)^2 against the bare mass, per jackknife sample ========
-fit_masses = masses if MASSES_IN_CHIRAL_FIT is None else sorted(MASSES_IN_CHIRAL_FIT)
-assert all(m in masses for m in fit_masses), f"MASSES_IN_CHIRAL_FIT {fit_masses}: not all of them were measured ({masses})"
 x = np.array(fit_masses)                                         # (n_m,)
 y_c = np.array([ampi_central[m]**2 for m in fit_masses])         # (n_m,): (a M_pi)^2 of the full sample
 y_k = np.array([ampi_jk[m]**2 for m in fit_masses]).T            # (n_cfg, n_m): of the jackknife samples
@@ -200,7 +215,7 @@ except ImportError:
 if plt is not None:
     #effective masses, with the cosh fit result as a band over the fit window
     fig, ax = plt.subplots(figsize=(8, 5.5))
-    for i, m in enumerate(masses):
+    for i, m in enumerate(fitted):
         cen, err = meff_plot[m]
         color = f"C{i}"
         ax.errorbar(np.arange(half) + 0.04 * i, cen, err, fmt="o", ms=2.5, color=color, label=f"m = {m:+.4f}: a M_pi = {ampi_central[m]:.5f}")
@@ -210,8 +225,8 @@ if plt is not None:
     ax.set_xlabel("tau")
     ax.set_ylabel("cosh effective mass")
     ax.set_title(f"a04m310 pion, point source and sink, c_SW {CSW}, {n_cfg} cfgs; bands: fit on {FIT_TMIN}-{FIT_TMAX}")
-    lo = min(np.nanmin(meff_plot[m][0][FIT_TMIN // 2:]) for m in masses)
-    hi = max(np.nanmax(meff_plot[m][0][FIT_TMIN // 2:]) for m in masses)
+    lo = min([np.nanmin(meff_plot[m][0][FIT_TMIN // 2:]) for m in fitted] + [TARGET_AMPI])      # the target line stays visible
+    hi = max(np.nanmax(meff_plot[m][0][FIT_TMIN // 2:]) for m in fitted)
     ax.set_ylim(lo - 0.2 * (hi - lo), hi + 0.2 * (hi - lo))
     ax.legend(fontsize=7)
     fig.tight_layout()
@@ -219,10 +234,10 @@ if plt is not None:
 
     #chiral fit: every measured mass (open symbols: not in the fit), the fits with their jackknife bands, the target and the bare mass found
     fig, ax = plt.subplots(figsize=(7, 5))
-    for m in masses:
+    for m in fitted:
         e = jk_error((ampi_jk[m]**2)[:, None])[0]
         ax.errorbar(m, ampi_central[m]**2, e, fmt="o", color="C0", mfc="C0" if m in fit_masses else "none")
-    xx = np.linspace(min(min(masses), *(r[2] for r in results.values())) - 0.002, max(masses) + 0.002, 200)    # (200,)
+    xx = np.linspace(np.nanmin([min(masses)] + [r[2] for r in results.values()]) - 0.002, max(masses) + 0.002, 200)    # (200,)
     for degree, color in [(1, "C1"), (2, "C2")]:
         if degree not in results:
             continue

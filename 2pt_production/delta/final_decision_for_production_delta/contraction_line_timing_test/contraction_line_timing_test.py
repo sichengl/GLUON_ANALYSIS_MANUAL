@@ -10,14 +10,21 @@
 #    2. the source gamma is contracted at the site, BEFORE the sum over sites with the momentum phases: that sum then runs on
 #       3 x 16 numbers per site instead of 256 (proton) and on 3 instead of 16 (pion);
 #    3. the sum over sites is timed in two versions: with the array of 99 phases as in the production, and one direction at a time
-#       (the 99 momenta are a grid of 3 x 3 x 11, so three small tables are enough).
-#The script prints the seconds of every line, the totals, and the largest difference between the orderings (it must be rounding, ~1e-15).
+#       (the 99 momenta are a grid of 3 x 3 x 11, so three small tables are enough). The second version needs the sites in the order
+#       t, z, y, x: see the note on w below.
+#The script prints the seconds of every line, the totals, and the largest difference between the orderings (it must be rounding: ~1e-15 on
+#tiny lattices, a few 1e-14 at the production sizes; a wrong ordering gives ~1).
 #
 #What is NOT the production here, and why it does not matter for the timing:
 #    - the propagators are random numbers of the production shape [w, t, z, y, x', spin, spin, color, color] of one GPU: einsum does the
 #      same arithmetic for any numbers;
 #    - w is simply the lower / upper half of the x axis here (x = w Lx/2 + x'), not PyQUDA's even / odd sites: a sum over all sites does not
-#      depend on how the sites are labelled;
+#      depend on how the sites are labelled. That covers ordering A and ordering B with the 99 phases. The sums one direction at a time are
+#      different: they use the x phase as a table of (w, x'), which exists here but not for PyQUDA's even / odd arrays (there
+#      x = 2 x' + (w + t + z + y) % 2). In the production that version needs the smeared propagators in the order t, z, y, x, which is what
+#      the sink smearing has before its last line converts back to even / odd (sink_smear_evenodd: "return latt_info.evenodd(smeared, ...)").
+#      So its row is the time IF the production keeps that order after the sink smearing: a bigger change than CHANGE 1 and 2, which work
+#      on the arrays as they are;
 #    - only the "plain" case (all 99 momenta, q = 0) gets its source gamma in ordering A; the other five cases of the production pick
 #      columns of the same arrays (small arrays, 108 short einsum calls per section in the production);
 #    - the source weight exp(-i 2pi/Ls q.x_src) / n_spatial_src (one number per q) is left out.
@@ -92,6 +99,8 @@ shape = (2, Lt, L, L, L // 2, 4, 4, 3, 3)
 prop1 = xp.random.standard_normal(shape) + 1j * xp.random.standard_normal(shape)      # (w:2, t:Lt, z:L, y:L, x':L/2, spin:4, spin:4, color:3, color:3)
 prop2 = xp.random.standard_normal(shape) + 1j * xp.random.standard_normal(shape)      # same shape
 print(f"one propagator: {prop1.nbytes / 1e9:.2f} GB, the 99 phases: {pf_phases_plain.nbytes / 1e9:.2f} GB, sites on this GPU: {2 * Lt * L * L * (L // 2)}")
+if xp is not np:
+    xp.get_default_memory_pool().free_all_blocks()      # give back the blocks used while the random numbers were made: the memory line at the end then counts the test only
 
 #CHANGE 2 needs the source gammas as lists
 CG_source_list     = xp.stack([charge @ gamma_source for gamma_source in gamma_list])                              # (s:3, i:4, j:4)   proton: C Gamma_source
@@ -215,7 +224,7 @@ for i_pass in range(args.repeat + 1):
 
 
 #======== the orderings must give the same numbers ========
-print("CHECK, largest |difference| / largest |A| (rounding is ~1e-15):")
+print("CHECK, largest |difference| / largest |A| (rounding: a few 1e-14 or smaller at the production sizes; a wrong ordering gives ~1):")
 print(f"    pion,   B with the 99 phases          - A: {float(abs(pion_B99 - pion_A).max() / abs(pion_A).max()):.1e}")
 print(f"    proton, B with the 99 phases          - A: {float(abs(proton_B99 - proton_A).max() / abs(proton_A).max()):.1e}")
 print(f"    pion,   B one direction at a time     - A: {float(abs(pion_Bdir - pion_A).max() / abs(pion_A).max()):.1e}")

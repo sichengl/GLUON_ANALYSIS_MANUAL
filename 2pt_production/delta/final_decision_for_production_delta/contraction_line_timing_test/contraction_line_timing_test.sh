@@ -20,7 +20,9 @@
 # Four runs, a few minutes in all (1 GPU, 16 cores, 60 GB: charged as 1 GPU, at most 0.33 h for the 20 minutes asked):
 #     1. a09m310 size of one GPU of 4:  32 x 32 x 32 x 24, nt_chunk 4      (production CONTRACT ALL on Delta: 1.06 s)
 #     2. a06m310 size of one GPU of 8:  48 x 48 x 48 x 18, nt_chunk 1      (hostpark CONTRACT ALL on Delta: 2.52 s)
-#     3. and 4. the same two with CUPY_ACCELERATORS=cutensor: if this cupy has cuTENSOR, einsum may use it; the log shows whether the times change.
+#     3. and 4. the same two with CUPY_ACCELERATORS=cub,cutensor (cupy's default is cub alone): if this cupy has the cuTENSOR library, part of
+#        the einsum steps use it; the log shows whether the times change. If "cuTENSOR Version" in the configuration block printed at the top
+#        of a run is None, the library is not there and runs 3 and 4 are plain repeats of runs 1 and 2.
 #        A failure of runs 3 and 4 is printed and does not fail the job.
 # The result is the table at the end of each run in logs/contraction_line_timing_test_<jobid>.out.
 # The job runs in its own folder testruns/contraction_line_timing_test_<jobid>, on a copy of the python file; the folder also keeps this sbatch script.
@@ -44,7 +46,9 @@ date; hostname
 # environment: conda env pyquda (cupy, numpy, opt_einsum), the same as the production
 source ~/env_pyquda.sh
 cd "$RUNDIR" || exit 1
+ulimit -c 0                                           # no core file in the run folder (/projects) if python crashes
 python -c "import importlib.metadata as m; print(*(f'{p} {m.version(p)}' for p in ['cupy-cuda13x', 'numpy', 'opt_einsum']), sep=', ')" || exit 1
+python -c "import cupy; print('cupy', cupy.__version__, 'sees', cupy.cuda.runtime.getDeviceCount(), 'GPU'); cupy.zeros(1)" || exit 1      # stop here if cupy cannot be imported or sees no GPU (the python file would then run on numpy, on the CPU)
 nvidia-smi -L
 
 echo "################ run 1: a09m310 size, one GPU of 4 ################"
@@ -53,9 +57,9 @@ STATUS=$?                                             # exit code of the runs th
 echo "################ run 2: a06m310 size, one GPU of 8 ################"
 python "$SCRIPT" --L 48 --Lt_local 18 --nt_chunk 1 || STATUS=1
 
-echo "################ run 3: a09m310 size with CUPY_ACCELERATORS=cutensor ################"
-CUPY_ACCELERATORS=cutensor python "$SCRIPT" --L 32 --Lt_local 24 --nt_chunk 4 || echo "run 3 (cuTENSOR) failed: not counted"
-echo "################ run 4: a06m310 size with CUPY_ACCELERATORS=cutensor ################"
-CUPY_ACCELERATORS=cutensor python "$SCRIPT" --L 48 --Lt_local 18 --nt_chunk 1 || echo "run 4 (cuTENSOR) failed: not counted"
+echo "################ run 3: a09m310 size with CUPY_ACCELERATORS=cub,cutensor ################"
+CUPY_ACCELERATORS=cub,cutensor python "$SCRIPT" --L 32 --Lt_local 24 --nt_chunk 4 || echo "run 3 (cuTENSOR) failed: not counted"
+echo "################ run 4: a06m310 size with CUPY_ACCELERATORS=cub,cutensor ################"
+CUPY_ACCELERATORS=cub,cutensor python "$SCRIPT" --L 48 --Lt_local 18 --nt_chunk 1 || echo "run 4 (cuTENSOR) failed: not counted"
 date
 exit $STATUS
