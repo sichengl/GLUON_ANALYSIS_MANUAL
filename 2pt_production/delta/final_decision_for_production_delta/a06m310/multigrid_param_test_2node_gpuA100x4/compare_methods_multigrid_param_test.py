@@ -1,0 +1,58 @@
+#Multigrid parameter test of a06m310 on 2 gpuA100x4 nodes: the four methods ran the same cfg and sources on the same 8-GPU grid with the same
+#setup as the multigrid setup test's method_2_second_setup_pass (job 24901487, the reference); only one multigrid value (methods 1-3) or the
+#GPU-direct transfer (method 4) differs. Every output file of the reference is compared with the same file of each method: the .h5 files of
+#finished cfgs (datasets pt2_forward, pt2_backward) and the parts/*.npy of the t_src saved so far.
+#PARAM TEST (2026-12-04): renamed copy of ../mrhs_test_2node_gpuA100x4/compare_mrhs_test.py (md5 b9aa8d94): these comment lines, the folder and
+#name lines below, and the check per (momentum, tsep) of the .h5 files (the lines marked PARAM TEST, as in the check run on 2026-12-04).
+#Read only. Run on Delta after the jobs (source ~/env_pyquda.sh first):  python compare_methods_multigrid_param_test.py
+#Printed per method: files compared, how many are bit for bit identical, the largest max|a - b| / max|a| over the files (a = reference), and
+#over the .h5 files per (momentum, tsep): rel = max|a - b| / max|a| and noise = max|a - b| / largest spread of the t_src values.
+#Expected: whole arrays about 1e-9 to 1e-7 (methods 1-3; method 4 may be bit for bit identical), noise below about 1e-4.
+#1e-4 or larger in the whole-array number, or noise of 1e-3 or more, is a real difference.
+import os
+import numpy as np
+import h5py
+
+#the test, node count and method part of every folder and file name of a run, and its output folder (current_dir of its setup)
+ref = "multigrid_setup_test_2node_gpuA100x4_method_2_second_setup_pass"      # the reference, job 24901487
+ref_dir = "/work/hdd/biqz/sliu54/2pt_production/a06m310_streama_multigrid_setup_test/2node_gpuA100x4_method_2_second_setup_pass"
+others = {"multigrid_param_test_2node_gpuA100x4_method_1_third_setup_pass": "/work/hdd/biqz/sliu54/2pt_production/a06m310_streama_multigrid_param_test/2node_gpuA100x4_method_1_third_setup_pass",
+          "multigrid_param_test_2node_gpuA100x4_method_2_coarse_tol_0p1_maxiter_24": "/work/hdd/biqz/sliu54/2pt_production/a06m310_streama_multigrid_param_test/2node_gpuA100x4_method_2_coarse_tol_0p1_maxiter_24",
+          "multigrid_param_test_2node_gpuA100x4_method_3_nu_post_6": "/work/hdd/biqz/sliu54/2pt_production/a06m310_streama_multigrid_param_test/2node_gpuA100x4_method_3_nu_post_6",
+          "multigrid_param_test_2node_gpuA100x4_method_4_gdr": "/work/hdd/biqz/sliu54/2pt_production/a06m310_streama_multigrid_param_test/2node_gpuA100x4_method_4_gdr"}
+
+ref_files = sorted(os.path.relpath(os.path.join(root, name), ref_dir)
+                   for root, dirs, names in os.walk(ref_dir) for name in names if name.endswith((".h5", ".npy")))
+print(f"{ref}: {len(ref_files)} files (.h5 and parts/*.npy) in {ref_dir}")
+
+for method, method_dir in others.items():
+    n_compared, n_identical, n_missing = 0, 0, 0
+    worst, worst_file = 0.0, None
+    worst_rel, worst_noise = 0.0, 0.0                    # PARAM TEST: .h5 files, per (momentum, tsep)
+    for rel in ref_files:
+        other = os.path.join(method_dir, rel.replace(ref, method))      # the test and method name is in every folder and file name
+        if not os.path.exists(other):
+            n_missing += 1
+            continue
+        if rel.endswith(".npy"):
+            pairs = [(np.load(os.path.join(ref_dir, rel)), np.load(other))]
+        else:
+            with h5py.File(os.path.join(ref_dir, rel), "r") as fa, h5py.File(other, "r") as fb:
+                pairs = [(fa[name][()], fb[name][()]) for name in ["pt2_forward", "pt2_backward"]]
+        for a, b in pairs:
+            assert a.shape == b.shape, (rel, a.shape, b.shape)
+            n_compared += 1
+            n_identical += int(np.array_equal(a, b))
+            rel_diff = np.abs(a - b).max() / np.abs(a).max()
+            if rel_diff > worst:
+                worst, worst_file = rel_diff, rel
+            if rel.endswith(".h5"):                         # PARAM TEST: a and b are (..., t_src, q, momentum, tsep)
+                other_axes = tuple(range(a.ndim - 2))      # PARAM TEST: every axis but momentum and tsep
+                diff = np.abs(a - b).max(axis=other_axes)      # PARAM TEST: (momentum, tsep)
+                size = np.abs(a).max(axis=other_axes)          # PARAM TEST: (momentum, tsep)
+                spread = a.std(axis=-4).max(axis=tuple(range(a.ndim - 3)))      # PARAM TEST: spread over t_src, (momentum, tsep)
+                worst_rel = max(worst_rel, (diff / size).max())          # PARAM TEST
+                worst_noise = max(worst_noise, (diff / spread).max())    # PARAM TEST
+    print(f"{method}: {n_compared} arrays compared, {n_identical} bit for bit identical, {n_missing} files not there yet, "
+          f"largest max|a - b| / max|a| = {worst:.2e}" + (f" in {worst_file}" if worst_file else ""))
+    print(f"    per (momentum, tsep) in the .h5 files: worst rel {worst_rel:.1e}, worst noise {worst_noise:.1e}")      # PARAM TEST
