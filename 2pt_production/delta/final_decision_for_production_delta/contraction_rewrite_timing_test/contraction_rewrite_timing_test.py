@@ -298,7 +298,7 @@ for label in labels_C:
     print(f"    {label:58s}" + "".join(f"{seconds:9.4f}" for seconds in passes) + f"   median {np.median(passes):8.4f}  {100 * np.median(passes) / total_A:5.1f} %")
 print(f"    {'TOTAL of C':58s}" + "".join(f"{sum(time_C.values()):9.4f}" for time_C in times_C) + f"   median {total_C:8.4f}   A / C = {total_A / total_C:.2f}")
 print(f"    {label_pion_einsum:58s}" + "".join(f"{seconds:9.4f}" for seconds in times_pion_einsum) + f"   median {np.median(times_pion_einsum):8.4f}")
-print("The production's CONTRACT ALL on Delta, to compare with the TOTAL of A: 1.06 s (a09m310, 32 x 32 x 32 x 24, nt_chunk 4), 2.52 s (a06m310, 48 x 48 x 48 x 18, nt_chunk 1), 1.32 s (a04m310, 64 x 64 x 64 x 4, nt_chunk 1)")
+print("The production's CONTRACT ALL on Delta, to compare with the TOTAL of A: 1.06 s (a09m310, 32 x 32 x 32 x 24, nt_chunk 4), 2.52 s (a06m310, 48 x 48 x 48 x 18, nt_chunk 1), 1.32 s (a04m310, 64 x 64 x 64 x 4, nt_chunk 1), 0.84 s / 0.91 s (a06m310, 48 x 48 x 48 x 6, nt_chunk 1 / 4)")
 if xp is not np:
     print(f"GPU MEMORY held by cupy (in use + kept, an upper bound of what was needed): propagators and phases {memory_base / 1e9:.1f} GB, ordering A + {memory_A / 1e9:.1f} GB, ordering C + {memory_C / 1e9:.1f} GB")
     print("CUDA libraries loaded in this process:")

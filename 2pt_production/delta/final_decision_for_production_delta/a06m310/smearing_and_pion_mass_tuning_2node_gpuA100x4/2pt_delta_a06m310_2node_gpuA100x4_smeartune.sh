@@ -50,6 +50,9 @@ done
 [ "${BOOST_DIRECTION:-x}" = x ] || { echo "BOOST_DIRECTION=$BOOST_DIRECTION refused: this folder is the x production (current_dir ends in _direction_x)"; exit 1; }
 BOOST_DIRECTION=x                                 # lattice axis of the boost: x only in this folder
 
+# SAFETY (2026-12-02): no core files: a crash of 8 ranks writes ~6 GB per rank into the run folder on /projects (the quota filled up that way on 2026-11-29/30)
+ulimit -c 0
+
 # run folder: copies of exactly what runs (python imports these copies), this sbatch script, links to the two log files
 RUNDIR=/projects/biqz/$USER/2pt_production/testruns/pt2_a06m310_2node_gpuA100x4_smeartune_${SLURM_JOB_ID}
 mkdir -p "$RUNDIR" || exit 1
@@ -89,7 +92,8 @@ MONITOR=$!
 # cray-mpich has Slurm PMI: launch with srun. --gpu-bind=none: PyQUDA gives node-local rank i GPU i, so every rank must see all GPUs of its node.
 # NODE TEST: 4 ranks per node on 2 gpuA100x4 node(s); mask_cpu is the production line: rank i on the 16 cores next to GPU i on every node
 # (Delta gpuA100x4: GPU0 cores 48-63, GPU1 32-47, GPU2 16-31, GPU3 0-15; check with nvidia-smi topo -m above)
-srun -N $SLURM_NNODES -n $((SLURM_NNODES * 4)) --ntasks-per-node=4 --gpu-bind=none --cpu-bind=mask_cpu:0xffff000000000000,0xffff00000000,0xffff0000,0xffff \
+# SAFETY (2026-12-02): --kill-on-bad-exit=1: a rank that dies without a python exception (e.g. killed for host memory) ends all ranks at once.
+srun -N $SLURM_NNODES -n $((SLURM_NNODES * 4)) --ntasks-per-node=4 --kill-on-bad-exit=1 --gpu-bind=none --cpu-bind=mask_cpu:0xffff000000000000,0xffff00000000,0xffff0000,0xffff \
     python -m mpi4py "$SCRIPT" --icfg $ICFG --n $NCFG --boost_direction $BOOST_DIRECTION     # -m mpi4py: an exception on any rank aborts all ranks
 STATUS=$?                                             # exit code of the run, so that sacct shows FAILED instead of COMPLETED when python fails
 kill $MONITOR

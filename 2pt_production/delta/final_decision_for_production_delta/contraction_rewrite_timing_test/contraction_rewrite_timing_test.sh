@@ -15,19 +15,22 @@
 # TEST: (1) how fast is the contraction section with the same numbers when its lines are rewritten (ordering C against the production's ordering A),
 #       at the a06m310, a04m310 and a09m310 sizes of one GPU; (2) why do the production lines take 1.8 times longer inside the production than alone.
 # Runs contraction_rewrite_timing_test.py (in this folder; read its header) on ONE A100 with random propagators of the production shape of one GPU.
-# No gauge field, no production file is read or changed, nothing is written but the log (and QUDA's empty tuning folder in the run folder).
+# No gauge field, no production file is read or changed, nothing is written but the log (and, in runs 9 to 11, two small profile files that
+# QUDA leaves in its tuning folder inside the run folder).
 #     sbatch contraction_rewrite_timing_test.sh
-# Nine runs, a few minutes in all (1 GPU, 16 cores, 60 GB: charged as 1 GPU, at most 0.5 h for the 30 minutes asked):
+# Eleven runs, a few minutes in all (1 GPU, 16 cores, 60 GB: charged as 1 GPU, at most 0.5 h for the 30 minutes asked):
 #     1. a06m310 size of one GPU of 8:   48 x 48 x 48 x 18, nt_chunk 1, sink gammas in one call      (production CONTRACT ALL on Delta: 2.52 s)
 #     2. the same, sink gammas one at a time (less memory)
 #     3. a04m310 size of one GPU of 48:  64 x 64 x 64 x 4,  nt_chunk 1, sink gammas in one call      (production CONTRACT ALL on Delta: 1.32 s)
 #     4. the same, sink gammas one at a time
 #     5. a09m310 size of one GPU of 4:   32 x 32 x 32 x 24, nt_chunk 4, sink gammas in one call      (production CONTRACT ALL on Delta: 1.06 s)
-#     6. run 1 with QUDA's cache setting put on the GPU by hand                (--state prefer_l1)
-#     7. run 1 with PyQUDA + QUDA initialized in the process as the production (--state quda; started with srun and mpi4py as the production)
-#     8. run 7 with the cache setting put back to the driver's default         (--state quda_prefer_none)
-#     9. run 3 (a04m310 size) with PyQUDA + QUDA initialized                   (--state quda)
-# Runs 1 to 5 decide the exit status of the job. A failure of runs 6 to 9 is printed and does not fail the job.
+#     6. a06m310 size of one GPU of 24:  48 x 48 x 48 x 6,  nt_chunk 1, sink gammas one at a time    (production CONTRACT ALL on Delta: 0.84 s)
+#     7. the same with nt_chunk 4 (the largest contraction step of the job: 4 time slices of 48^3)   (production CONTRACT ALL on Delta: 0.91 s)
+#     8. run 1 with QUDA's cache setting put on the GPU by hand                (--state prefer_l1)
+#     9. run 1 with PyQUDA + QUDA initialized in the process as the production (--state quda; started with srun and mpi4py as the production)
+#    10. run 9 with the cache setting put back to the driver's default         (--state quda_prefer_none)
+#    11. run 3 (a04m310 size) with PyQUDA + QUDA initialized                   (--state quda)
+# Runs 1 to 7 decide the exit status of the job. A failure of runs 8 to 11 is printed and does not fail the job.
 # The result is the table at the end of each run in logs/contraction_rewrite_timing_test_<jobid>.out.
 # The job runs in its own folder testruns/contraction_rewrite_timing_test_<jobid>, on a copy of the python file; the folder also keeps this sbatch script.
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.
@@ -59,10 +62,11 @@ nvidia-smi -L
 A06="--L 48 --Lt_local 18 --nt_chunk 1"
 A04="--L 64 --Lt_local 4 --nt_chunk 1"
 A09="--L 32 --Lt_local 24 --nt_chunk 4"
+A06_6SLICES="--L 48 --Lt_local 6"                     # a06m310 on 24 GPUs: the one lattice piece the production ran with both nt_chunk 1 and 4
 
 echo "################ run 1: a06m310 size, sink gammas in one call ################"
 python "$SCRIPT" $A06 --gamma_group 3
-STATUS=$?                                             # exit code of the runs that count (1 to 5), so that sacct shows FAILED when python fails
+STATUS=$?                                             # exit code of the runs that count (1 to 7), so that sacct shows FAILED when python fails
 echo "################ run 2: a06m310 size, sink gammas one at a time ################"
 python "$SCRIPT" $A06 --gamma_group 1 || STATUS=1
 echo "################ run 3: a04m310 size, sink gammas in one call ################"
@@ -71,21 +75,25 @@ echo "################ run 4: a04m310 size, sink gammas one at a time ##########
 python "$SCRIPT" $A04 --gamma_group 1 || STATUS=1
 echo "################ run 5: a09m310 size, sink gammas in one call ################"
 python "$SCRIPT" $A09 --gamma_group 3 || STATUS=1
+echo "################ run 6: a06m310 size with 6 local time slices, nt_chunk 1 ################"
+python "$SCRIPT" $A06_6SLICES --nt_chunk 1 --gamma_group 1 || STATUS=1
+echo "################ run 7: a06m310 size with 6 local time slices, nt_chunk 4 ################"
+python "$SCRIPT" $A06_6SLICES --nt_chunk 4 --gamma_group 1 || STATUS=1
 
-echo "################ run 6: a06m310 size, QUDA's cache setting by hand (state prefer_l1) ################"
-python "$SCRIPT" $A06 --gamma_group 3 --state prefer_l1 || echo "run 6 (prefer_l1) failed: not counted"
+echo "################ run 8: a06m310 size, QUDA's cache setting by hand (state prefer_l1) ################"
+python "$SCRIPT" $A06 --gamma_group 3 --state prefer_l1 || echo "run 8 (prefer_l1) failed: not counted"
 
-# runs 7 to 9: PyQUDA + QUDA in the process. The QUDA variables of the production job scripts; the tuning folder is new and stays empty (no QUDA kernel runs)
+# runs 9 to 11: PyQUDA + QUDA in the process. The QUDA variables of the production job scripts; the tuning folder is new (no QUDA kernel runs, nothing is tuned)
 export QUDA_ENABLE_TUNING=1
 export QUDA_RESOURCE_PATH=$RUNDIR/quda_resource       # same string as resource_path in core.init (the python file reads this variable)
 export QUDA_ENABLE_P2P=3
 export QUDA_ENABLE_DEVICE_MEMORY_POOL=0
 mkdir -p "$QUDA_RESOURCE_PATH"
-echo "################ run 7: a06m310 size, PyQUDA + QUDA initialized (state quda) ################"
-srun -N 1 -n 1 --cpus-per-task=$SLURM_CPUS_PER_TASK --gpu-bind=none python -m mpi4py "$SCRIPT" $A06 --gamma_group 3 --state quda || echo "run 7 (quda) failed: not counted"
-echo "################ run 8: a06m310 size, PyQUDA + QUDA initialized, cache setting put back (state quda_prefer_none) ################"
-srun -N 1 -n 1 --cpus-per-task=$SLURM_CPUS_PER_TASK --gpu-bind=none python -m mpi4py "$SCRIPT" $A06 --gamma_group 3 --state quda_prefer_none || echo "run 8 (quda_prefer_none) failed: not counted"
-echo "################ run 9: a04m310 size, PyQUDA + QUDA initialized (state quda) ################"
-srun -N 1 -n 1 --cpus-per-task=$SLURM_CPUS_PER_TASK --gpu-bind=none python -m mpi4py "$SCRIPT" $A04 --gamma_group 3 --state quda || echo "run 9 (quda) failed: not counted"
+echo "################ run 9: a06m310 size, PyQUDA + QUDA initialized (state quda) ################"
+srun -N 1 -n 1 --cpus-per-task=$SLURM_CPUS_PER_TASK --gpu-bind=none python -m mpi4py "$SCRIPT" $A06 --gamma_group 3 --state quda || echo "run 9 (quda) failed: not counted"
+echo "################ run 10: a06m310 size, PyQUDA + QUDA initialized, cache setting put back (state quda_prefer_none) ################"
+srun -N 1 -n 1 --cpus-per-task=$SLURM_CPUS_PER_TASK --gpu-bind=none python -m mpi4py "$SCRIPT" $A06 --gamma_group 3 --state quda_prefer_none || echo "run 10 (quda_prefer_none) failed: not counted"
+echo "################ run 11: a04m310 size, PyQUDA + QUDA initialized (state quda) ################"
+srun -N 1 -n 1 --cpus-per-task=$SLURM_CPUS_PER_TASK --gpu-bind=none python -m mpi4py "$SCRIPT" $A04 --gamma_group 3 --state quda || echo "run 11 (quda) failed: not counted"
 date
 exit $STATUS
