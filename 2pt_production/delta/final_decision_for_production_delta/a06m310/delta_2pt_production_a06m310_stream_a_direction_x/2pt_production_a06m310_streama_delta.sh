@@ -10,8 +10,8 @@
 #SBATCH --exclusive
 #SBATCH --no-requeue
 #SBATCH -J pt2_a06_a_x
-#SBATCH -o ./logs/pt2_a06m310_streama_x_%A_%a.out
-#SBATCH -e ./logs/pt2_a06m310_streama_x_%A_%a.err
+#SBATCH -o ./logs/pt2_a06m310_streama_delta_direction_x_%A_%a.out
+#SBATCH -e ./logs/pt2_a06m310_streama_delta_direction_x_%A_%a.err
 
 # PRODUCTION (2026-12-08): the Delta 2pt production of a06m310 (l48144f211b672m0048m024m286a, 48^3 x 144) stream a, direction x, with the
 # setting decided 2026-12-08: the code of job 25015660 (a06m310/second_pass_cache_switch_test_2node_gpuA100x4: second multigrid setup pass +
@@ -27,15 +27,18 @@
 # A task stopped at the time limit continues from its saved t_src when its index is submitted again (sbatch --array=<i> ...).
 # Output: current_dir a06m310_final_production_3072src_streama_direction_x of the setup (/work/hdd); folder and file names start with a06m310_streama
 # (smear_tag of the setup) and carry _direction_x.
-# Every task runs in its own folder testruns/a06m310_streama_direction_x_<jobid>_<task>, on copies of the python files; the folder also keeps this sbatch script.
+# Every task runs in its own folder testruns/a06m310_streama_delta_direction_x_<jobid>_<task>, on copies of the python files; the folder also keeps this sbatch script.
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.
+# PRODUCTION (2026-12-08): job script of delta/a06m310/delta_2pt_production_a06m310_stream_a_direction_x: job array, one cfg per task on 2 gpuA100x4 nodes. Copy of delta/final_decision_for_production_delta/a06m310/delta_2pt_production_a06m310_stream_a_direction_x/2pt_coulomb_boosted_sepq_3072srcs_delta_final_a06m310_streama.sh (md5 335c350d);
+# changed (lines marked PRODUCTION 2026-12-08): the file names, -J, the log and run-folder names, the tools copy pt2_comm_tools_Equal_energy_perp_q.py,
+# and the direction: only BOOST_DIRECTION=x (the comments above describe the base, with x read as x).
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p logs
-SCRIPT=2pt_coulomb_boosted_sepq_3072srcs_delta_final_a06m310_streama.py      # PRODUCTION
-SETUP=sepq_2pt_setup_delta_final_a06m310_streama.py      # PRODUCTION
-SUBMIT=2pt_coulomb_boosted_sepq_3072srcs_delta_final_a06m310_streama.sh               # name of this file, used for its copy in the run folder
+SCRIPT=2pt_production_a06m310_streama_delta.py      # PRODUCTION
+SETUP=setup_2pt_production_a06m310_streama_delta.py      # PRODUCTION
+SUBMIT=2pt_production_a06m310_streama_delta.sh               # name of this file, used for its copy in the run folder
 SMEAR=coulomb_smearing_boost_direction_tchunk.py      # in this folder: the production smearing + sink smearing on nt_chunk time slices at a time
-COMM=../../../../tools/pt2_comm_tools.py          # the shared TwoPtParams class, imported by the setup (only copy, in 2pt_production/tools, four levels up from this folder; COMBINED TEST)
+COMM=../../../../tools/pt2_comm_tools_Equal_energy_perp_q.py          # the shared TwoPtParams class, imported by the setup (only copy, in 2pt_production/tools, four levels up from this folder; COMBINED TEST)
 
 # fail fast if a file the script imports is missing
 for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM"; do
@@ -43,8 +46,8 @@ for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM"; do
 done
 
 # x only, checked before the run folder is made
-[ "${BOOST_DIRECTION:-x}" = x ] || { echo "BOOST_DIRECTION=$BOOST_DIRECTION refused: this folder is the x production (current_dir ends in _direction_x)"; exit 1; }
-BOOST_DIRECTION=x                                 # lattice axis of the boost: x only in this folder
+[ "${BOOST_DIRECTION:-x}" = x ] || { echo "BOOST_DIRECTION=$BOOST_DIRECTION refused: this folder is the x production (current_dir ends in _direction_x)"; exit 1; }      # PRODUCTION 2026-12-08
+BOOST_DIRECTION=x                                 # lattice axis of the boost: x only in this folder (PRODUCTION 2026-12-08)
 
 # PRODUCTION: an array job, one cfg per task; checked before the run folder is made
 [ -n "$SLURM_ARRAY_TASK_ID" ] || { echo "submit as an array: sbatch --array=<first>-<last> $SUBMIT (task i measures cfg_list[i] of the setup)"; exit 1; }
@@ -53,11 +56,11 @@ BOOST_DIRECTION=x                                 # lattice axis of the boost: x
 ulimit -c 0
 
 # run folder: copies of exactly what runs (python imports these copies), this sbatch script, links to the two log files
-RUNDIR=/projects/biqz/$USER/2pt_production/testruns/a06m310_streama_direction_x_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}      # PRODUCTION: one run folder per array task
+RUNDIR=/projects/biqz/$USER/2pt_production/testruns/a06m310_streama_delta_direction_x_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}      # PRODUCTION: one run folder per array task
 mkdir -p "$RUNDIR" || exit 1
 cp "$SCRIPT" "$SETUP" "$SMEAR" "$COMM" "$RUNDIR"/ || exit 1
 cp "$0" "$RUNDIR/$SUBMIT" || cp "$SUBMIT" "$RUNDIR/$SUBMIT"      # $0 is the copy of this script that Slurm is running
-ln -s "$SLURM_SUBMIT_DIR/logs/pt2_a06m310_streama_x_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}.out" "$SLURM_SUBMIT_DIR/logs/pt2_a06m310_streama_x_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}.err" "$RUNDIR"/
+ln -s "$SLURM_SUBMIT_DIR/logs/pt2_a06m310_streama_delta_direction_x_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}.out" "$SLURM_SUBMIT_DIR/logs/pt2_a06m310_streama_delta_direction_x_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}.err" "$RUNDIR"/
 date; hostname
 
 # environment: conda env pyquda, QUDA_PATH, LD_LIBRARY_PATH (Cray PE defaults: PrgEnv-gnu, cray-mpich, cudatoolkit)

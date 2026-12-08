@@ -11,8 +11,8 @@ from time import perf_counter
 from cupy.cuda.runtime import deviceSynchronize
 from tqdm import tqdm
 from coulomb_smearing_boost_direction_tchunk import coulomb_boosted_source, coulomb_boosted_sink, coulomb_gauge_theta      # NODE TEST: the sink smearing can run on nt_chunk time slices at a time
-from pt2_comm_tools import make_eps, release_cupy_cache, log_gpu_memory # tools/pt2_comm_tools.py
-from sepq_2pt_setup_delta_final_a06m310_streama import *  # delta_params (the TwoPtParams of this run), cfg list, smearing operators, momentum tables, notes, paths
+from pt2_comm_tools_Equal_energy_perp_q import make_eps, release_cupy_cache, log_gpu_memory # tools/pt2_comm_tools_Equal_energy_perp_q.py: tools/pt2_comm_tools.py + the case Equal_energy_perp_q
+from setup_2pt_production_a06m310_streama_delta import *  # delta_params (the TwoPtParams of this run), cfg list, smearing operators, momentum tables, notes, paths
 
 import sys, traceback
 from mpi4py import MPI
@@ -50,6 +50,9 @@ sys.excepthook = abort_on_error
 #setup import, sepq_2pt_setup_delta_final_a09m310_streame.py): --boost_direction x, y or z (default z) is the lattice axis of the boost. Every place that depends on it
 #is marked DIRECTION and is an "if boost_direction ==". With z this file does what the script of smear_v1_running/delta_stream_e_running does.
 
+
+#PRODUCTION (2026-12-08): main of the new production folders of a06m310 streama on delta (the same file in the x, y and z folders). Copy of
+#delta/final_decision_for_production_delta/a06m310/delta_2pt_production_a06m310_stream_a_direction_x/2pt_coulomb_boosted_sepq_3072srcs_delta_final_a06m310_streama.py (md5 ed1dbda5) with the case Equal_energy_perp_q (lines marked Equal_energy_perp_q) and the setup import.
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--icfg", type=int, default=delta_params.icfg)      # starting position in cfg_list, e.g., icfg=100 means we start with the 100th cfg in the list, namely, 204+6*100=804
@@ -132,6 +135,7 @@ pion_sym_0xi,    proton_sym_0xi_dirac    = corr_dic["pion_sym_0xi"],    corr_dic
 pion_sym_non0xi, proton_sym_non0xi_dirac = corr_dic["pion_sym_non0xi"], corr_dic["proton_sym_non0xi_dirac"]
 pion_asy_0xi,    proton_asy_0xi_dirac    = corr_dic["pion_asy_0xi"],    corr_dic["proton_asy_0xi_dirac"]
 pion_asy_non0xi, proton_asy_non0xi_dirac = corr_dic["pion_asy_non0xi"], corr_dic["proton_asy_non0xi_dirac"]
+pion_Equal_energy_perp_q, proton_Equal_energy_perp_q_dirac = corr_dic["pion_Equal_energy_perp_q"], corr_dic["proton_Equal_energy_perp_q_dirac"]      # Equal_energy_perp_q (2026-12-08)
 pion_plain,      proton_plain_dirac      = corr_dic["pion_plain"],      corr_dic["proton_plain_dirac"]
 #column index tables on this GPU: they pick each case's p_f out of the sums over the 99 momenta of pf_plain_list
 pf_forward_index    = cp.asarray(pf_forward_index_list)       # (1, 7)
@@ -139,6 +143,7 @@ pf_sym_0xi_index    = cp.asarray(pf_sym_0xi_index_list)       # (8, 7)
 pf_sym_non0xi_index = cp.asarray(pf_sym_non0xi_index_list)    # (18, 7)
 pf_asy_0xi_index    = cp.asarray(pf_asy_0xi_index_list)       # (8, 7)
 pf_asy_non0xi_index = cp.asarray(pf_asy_non0xi_index_list)    # (36, 7)
+pf_Equal_energy_perp_q_index = cp.asarray(pf_Equal_energy_perp_q_index_list)      # Equal_energy_perp_q (2026-12-08)
 mom_phase = phase.MomentumPhase(latt_info)
 
 
@@ -150,6 +155,7 @@ save_list = [   # (case, q list, p_f of every entry, frame)
     ("sym_non0xi", delta_params.q_sym_non0xi_list, pf_sym_non0xi_table, "symmetric frame: P = (p_f + p_i)/2 = (0,0,pz), p_f = P + q/2, p_i = P - q/2, pz = pz_list[iz]"),
     ("asy_0xi",    delta_params.q_asy_0xi_list,    pf_asy_0xi_table,    "asymmetric frame: p_i = (0,0,pz), p_f = p_i + q, pz = pz_list[iz]"),
     ("asy_non0xi", delta_params.q_asy_non0xi_list, pf_asy_non0xi_table, "asymmetric frame: p_i = (0,0,pz), p_f = p_i + q, pz = pz_list[iz]"),
+    ("Equal_energy_perp_q", delta_params.q_Equal_energy_perp_q_list, pf_Equal_energy_perp_q_table, "equal energy, q perpendicular to the boost: p_f = (qx,0,pz), p_i = p_f - q = (0,-qy,pz), q = (qx,qy,0), E_f = E_i, xi = 0, t = -q_T^2; pz = pz_list[iz]"),      # Equal_energy_perp_q (2026-12-08)
     ("plain",      delta_params.q_plain_list,      delta_params.pf_plain_list,       "plain 2pt, q = 0, at every p_f and p_i = p_f - q of the other cases"),
 ]
 #the notes written into the .h5 attributes (smearing_note, gauge_fix_note, momentum_note, source_note, time_reflection_note, time_index_note) are in the setup file
@@ -269,6 +275,7 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                     src_phase_sym_non0xi = cp.asarray(np.exp(src_phase_sign * 1j * 2 * np.pi / delta_params.GLs * (delta_params.q_sym_non0xi_list @ x_vec)) / n_spatial_src)
                     src_phase_asy_0xi    = cp.asarray(np.exp(src_phase_sign * 1j * 2 * np.pi / delta_params.GLs * (delta_params.q_asy_0xi_list    @ x_vec)) / n_spatial_src)
                     src_phase_asy_non0xi = cp.asarray(np.exp(src_phase_sign * 1j * 2 * np.pi / delta_params.GLs * (delta_params.q_asy_non0xi_list @ x_vec)) / n_spatial_src)
+                    src_phase_Equal_energy_perp_q = cp.asarray(np.exp(src_phase_sign * 1j * 2 * np.pi / delta_params.GLs * (delta_params.q_Equal_energy_perp_q_list @ x_vec)) / n_spatial_src)      # Equal_energy_perp_q (2026-12-08)
                     src_phase_plain      = cp.asarray(np.exp(src_phase_sign * 1j * 2 * np.pi / delta_params.GLs * (delta_params.q_plain_list      @ x_vec)) / n_spatial_src)
 
                     for i_src, (rho_T_src, rho_z_src, frac_src) in enumerate(delta_params.smear_list):
@@ -357,11 +364,13 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                                 pion_open_sym_non0xi   = pion_open_plain[:, :, pf_sym_non0xi_index]                # (4,4,18,7,Lt_local)
                                 pion_open_asy_0xi      = pion_open_plain[:, :, pf_asy_0xi_index]                   # (4,4,8,7,Lt_local)
                                 pion_open_asy_non0xi   = pion_open_plain[:, :, pf_asy_non0xi_index]                # (4,4,36,7,Lt_local)
+                                pion_open_Equal_energy_perp_q   = pion_open_plain[:, :, pf_Equal_energy_perp_q_index]      # Equal_energy_perp_q (2026-12-08)
                                 proton_open_forward    = proton_open_plain[:, :, :, :, pf_forward_index]           # (4,4,4,4,1,7,Lt_local)
                                 proton_open_sym_0xi    = proton_open_plain[:, :, :, :, pf_sym_0xi_index]           # (4,4,4,4,8,7,Lt_local)
                                 proton_open_sym_non0xi = proton_open_plain[:, :, :, :, pf_sym_non0xi_index]        # (4,4,4,4,18,7,Lt_local)
                                 proton_open_asy_0xi    = proton_open_plain[:, :, :, :, pf_asy_0xi_index]           # (4,4,4,4,8,7,Lt_local)
                                 proton_open_asy_non0xi = proton_open_plain[:, :, :, :, pf_asy_non0xi_index]        # (4,4,4,4,36,7,Lt_local)
+                                proton_open_Equal_energy_perp_q = proton_open_plain[:, :, :, :, pf_Equal_energy_perp_q_index]      # Equal_energy_perp_q (2026-12-08)
 
                                 for i_gamma_source, gamma_source in enumerate(gamma_list):
 
@@ -396,6 +405,11 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                                     "q,li,liqzt->qzt", src_phase_asy_non0xi, gamma_source_bar @ G5, pion_open_asy_non0xi)                      # (36, 7, Lt_local)
                                     proton_asy_non0xi_dirac[i_snk, i_src, i_gamma_sink, i_gamma_source] += contract(
                                     "q,ij,ijlkqzt->lkqzt", src_phase_asy_non0xi, CG_source, proton_open_asy_non0xi)               # (4, 4, 36, 7, Lt_local)
+
+                                    pion_Equal_energy_perp_q[i_snk, i_src, i_gamma_sink, i_gamma_source] += contract(      # Equal_energy_perp_q (2026-12-08)
+                                    "q,li,liqzt->qzt", src_phase_Equal_energy_perp_q, gamma_source_bar @ G5, pion_open_Equal_energy_perp_q)      # Equal_energy_perp_q (2026-12-08)
+                                    proton_Equal_energy_perp_q_dirac[i_snk, i_src, i_gamma_sink, i_gamma_source] += contract(      # Equal_energy_perp_q (2026-12-08)
+                                    "q,ij,ijlkqzt->lkqzt", src_phase_Equal_energy_perp_q, CG_source, proton_open_Equal_energy_perp_q)      # Equal_energy_perp_q (2026-12-08)
 
                                     pion_plain[i_snk, i_src, i_gamma_sink, i_gamma_source] += contract(
                                     "q,li,lipt->qpt", src_phase_plain, gamma_source_bar @ G5, pion_open_plain)                                 # (1, 99, Lt_local)
