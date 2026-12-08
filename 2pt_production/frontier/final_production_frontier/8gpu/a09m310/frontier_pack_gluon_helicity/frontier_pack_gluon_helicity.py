@@ -9,9 +9,17 @@
 #Both in PyQUDA's DeGrand-Rossi basis (-1j * gamma.gamma(3) and -1j * gamma.gamma(6)). No projection and no sign is applied: the packed numbers are the
 #numbers of the per-cfg files. Use: eq. (C10) of the gluon GPD projection paper, tr[i sigma_12 M] with sigma_12 = Sigma along the boost.
 #
+#--parity_projector (2026-12-07): keeps the 8 entries that the spin trace WITH the parity projector needs, forward tr[(1+g4)/2 Sigma M], backward -tr[(1-g4)/2 Sigma M]:
+#  z: entries 00 02 11 13 20 22 31 33          x: entries 01 03 10 12 21 23 30 32          (they contain the 4 entries above)
+#    forward:   tr[(1+g4)/2 Sigma M] = sum_e spin_weights_parity_forward[e]  * pt2_forward[..., e, ...]
+#    backward: -tr[(1-g4)/2 Sigma M] = sum_e spin_weights_parity_backward[e] * pt2_backward[..., e, ...]
+#  spin_weights is still there (zero at the 4 new entries), so tr[Sigma M] can be built from the same file. Still no projection applied: the packed numbers are
+#  the entries themselves. The file name ends _proton_dirac<the 8 entries>.h5, so it does not replace the 4-entry file.
+#
 #THE PACKED FILE has the datasets and notes of the other packed 2pt files (package_2pt_byq.py, frontier_package_byq_opt.py), with
 #    pt2_forward, pt2_backward (cfg, smear_sink, smear_source, gamma_sink, gamma_source, dirac_entry, t_src, pz, tsep)
-#and three more datasets: dirac_entries (entry, 2) = [dirac_sink, dirac_source] of every entry, spin_weights (entry,), spin_matrix (4, 4).
+#and three more datasets: dirac_entries (entry, 2) = [dirac_sink, dirac_source] of every entry, spin_weights (entry,), spin_matrix (4, 4);
+#with --parity_projector also spin_weights_parity_forward (entry,) and spin_weights_parity_backward (entry,).
 #
 #FINISHED CFG: a cfg is packed only if all 12 per-cfg files (6 cases x pion, proton) are on disk under their final names (the main writes a file under
 #its final name only when it is complete), its forward proton file has the layout of the first one (shape, smear_list, q_list, momentum_list), and the
@@ -19,9 +27,10 @@
 #The z run has two folders: a cfg finished in the earlier folder (..._paired, arrays (shape, shape, frac, frac, gamma, gamma, ...), where smear i is shape i
 #with frac i, so the blocks [a, b, a, b] are read) is read from there, the others from the current folder (..._smear, arrays (smear, smear, gamma, gamma, ...)).
 #
-#Run on Frontier, CPU only, from the folder of this file:
-#    sbatch frontier_pack_gluon_helicity.sh                               both directions, every finished cfg
-#    sbatch frontier_pack_gluon_helicity.sh --direction z --ncfg 10       one direction, the first 10 finished cfgs
+#Run on Riker (CPU only), with riker/a09m310/riker_pack_gluon_helicity/riker_pack_gluon_helicity.sh; the arguments after the script name come here:
+#    sbatch riker_pack_gluon_helicity.sh                                  both directions, every finished cfg, 4 entries
+#    sbatch riker_pack_gluon_helicity.sh --direction z --ncfg 10          one direction, the first 10 finished cfgs
+#    sbatch riker_pack_gluon_helicity.sh --parity_projector               both directions, the 8 entries for the trace with (1 +- g4)/2
 import os
 import re
 import sys
@@ -39,7 +48,7 @@ orion = "/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_producti
 RUNS = {
     "z": dict(folders=[[f"{orion}/final_production_3072src_8gcd_streamd/coulomb_rho4p5z2p25-rho1p5_frac0p8-0_paired_GEVP_sepq_3072src_phyp_fb_tsep20", "paired"],
                        [f"{orion}/final_production_3072src_8gcd_streamd/coulomb_rho4p5z2p25-rho1p5_frac0p8-0_smear_GEVP_sepq_3072src_phyp_fb_tsep20", "smear"]],
-              name="2pt_streamd_coulomb_rho4p5z2p25-rho1p5_frac0p8-0_smear",
+              name="2pt_a09m310_streamd_coulomb_rho4p5z2p25-rho1p5_frac0p8-0_smear_direction_z",      # same format as the x name (the per-cfg z files have no a09m310 and no direction)
               spin_matrix=[[-1, 0,  0, 0],
                            [ 0, 1,  0, 0],
                            [ 0, 0, -1, 0],
@@ -62,6 +71,7 @@ g4 = np.array([[0, 0, 1, 0], [0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0]])     # ga
 parser = argparse.ArgumentParser()
 parser.add_argument("--direction", nargs="+", default=["z", "x"], choices=["z", "x"], help="boost directions to pack (default: both)")
 parser.add_argument("--ncfg", type=int, default=None, help="pack the first N finished cfgs (default: all finished cfgs)")
+parser.add_argument("--parity_projector", action="store_true", help="keep the 8 entries of the spin trace with (1 +- g4)/2 (default: the 4 entries of tr[Sigma M])")
 args = parser.parse_args()
 assert args.ncfg is None or args.ncfg >= 1, f"--ncfg {args.ncfg}: give 1 or more"
 
@@ -101,10 +111,20 @@ os.makedirs(save_dir, exist_ok=True)
 for direction in args.direction:
     run = RUNS[direction]
     spin_matrix = np.array(run["spin_matrix"], dtype=complex)                               # (4, 4): Sigma[k,l]
-    entries = [[l, k] for l in range(4) for k in range(4) if spin_matrix[k, l] != 0]        # (entry, 2): [dirac_sink, dirac_source] of every M[l,k] the trace needs
-    spin_weights = np.array([spin_matrix[k, l] for l, k in entries])                        # (entry,): Sigma[k,l] of every entry
-    entry_tag = "-".join(f"{l}{k}" for l, k in entries)                                     # 00-11-22-33 or 01-10-23-32, in the file name
+    parity_spin_forward = (np.eye(4) + g4) / 2 @ spin_matrix                                # (4, 4): (1 + g4)/2 Sigma, the trace matrix of pt2_forward
+    parity_spin_backward = -(np.eye(4) - g4) / 2 @ spin_matrix                              # (4, 4): -(1 - g4)/2 Sigma, the trace matrix of pt2_backward
+    needed = parity_spin_forward if args.parity_projector else spin_matrix                  # (4, 4): the entries kept are those where this matrix is not zero
+    entries = [[l, k] for l in range(4) for k in range(4) if needed[k, l] != 0]             # (entry, 2): [dirac_sink, dirac_source] of every M[l,k] the trace needs
+    spin_weights = np.array([spin_matrix[k, l] for l, k in entries])                        # (entry,): Sigma[k,l] of every entry (0 at the entries only the projector needs)
+    spin_weights_parity_forward = np.array([parity_spin_forward[k, l] for l, k in entries])       # (entry,): [(1 + g4)/2 Sigma][k,l] of every entry
+    spin_weights_parity_backward = np.array([parity_spin_backward[k, l] for l, k in entries])     # (entry,): [-(1 - g4)/2 Sigma][k,l] of every entry
+    if args.parity_projector:
+        assert all(parity_spin_backward[k, l] == 0 for l in range(4) for k in range(4) if [l, k] not in entries), "the backward trace needs entries that are not kept"
+    entry_tag = "-".join(f"{l}{k}" for l, k in entries)                                     # 00-11-22-33 or 01-10-23-32 (8 entries with --parity_projector), in the file name
     print(f"======== direction {direction}: Dirac entries [sink, source] = {entries}, spin weights {spin_weights.real.tolist()} ========")
+    if args.parity_projector:
+        print(f"--parity_projector: weights of tr[(1+g4)/2 Sigma M] (forward) {spin_weights_parity_forward.real.tolist()}, "
+              f"of -tr[(1-g4)/2 Sigma M] (backward) {spin_weights_parity_backward.real.tolist()}")
 
     #smear_tag, number of sources and tsep_max from the folder names: the job script builds them as <tag>_GEVP_sepq_<n_src>src_phyp_fb_tsep<tsep_max>
     tag_of = {}
@@ -195,6 +215,9 @@ for direction in args.direction:
     out.create_dataset("dirac_entries", data=np.array(entries))       # (entry, 2): [dirac_sink, dirac_source] of every entry of the dirac_entry axis
     out.create_dataset("spin_weights", data=spin_weights)             # (entry,): spin_matrix[dirac_source, dirac_sink] of every entry
     out.create_dataset("spin_matrix", data=spin_matrix)               # (4, 4): Sigma[k,l] along the boost
+    if args.parity_projector:
+        out.create_dataset("spin_weights_parity_forward", data=spin_weights_parity_forward)       # (entry,): [parity_p spin_matrix][dirac_source, dirac_sink] of every entry
+        out.create_dataset("spin_weights_parity_backward", data=spin_weights_parity_backward)     # (entry,): [-parity_m spin_matrix][dirac_source, dirac_sink] of every entry
     for key in ["gamma_list", "smearing", "gauge_fixing", "momentum_convention", "momentum_transfer", "spatial_sources", "time_index", "diquark", "propagator",
                 "boost_direction_note"]:
         if key in ref_attrs:                                          # notes of the per-cfg file of cfg ref_cfg, copied as they are
@@ -212,6 +235,15 @@ for direction in args.direction:
                                f"direction {direction}, DeGrand-Rossi basis) is not zero, so tr[spin_matrix M] = sum_kl spin_matrix[k,l] M[l,k] = "
                                "sum_e spin_weights[e] * pt2[..., e, ...]. Any other trace sum_kl Gamma[k,l] M[l,k] can be built only if Gamma is zero at every entry "
                                "that is not kept. Note of the open matrix: " + ref_attrs["how_to_project"])
+    if args.parity_projector:
+        out.attrs["projection"] = ("NOT projected, and only some entries of the open Dirac matrix M[l,k] (l = dirac_sink, k = dirac_source) are kept: entry e of the "
+                                   "dirac_entry axis is M[l,k] with [l, k] = dirac_entries[e]. They are the entries that the spin trace with the parity projector needs "
+                                   f"(spin_matrix = the spin matrix along the boost, direction {direction}, DeGrand-Rossi basis; parity_p = (1+g4)/2, parity_m = (1-g4)/2): "
+                                   "forward tr[parity_p spin_matrix M] = sum_e spin_weights_parity_forward[e] * pt2_forward[..., e, ...], "
+                                   "backward -tr[parity_m spin_matrix M] = sum_e spin_weights_parity_backward[e] * pt2_backward[..., e, ...]; "
+                                   "without the projector tr[spin_matrix M] = sum_e spin_weights[e] * pt2[..., e, ...] (spin_weights is zero at the entries only the "
+                                   "projector needs). Any other trace sum_kl Gamma[k,l] M[l,k] can be built only if Gamma is zero at every entry that is not kept. "
+                                   "Note of the open matrix: " + ref_attrs["how_to_project"])
     out.attrs["source_files"] = "; ".join(f"{folder} for the cfgs with source_layout {layout}" for folder, layout in run["folders"])
     out.attrs["notes_from_cfg"] = ref_cfg
     out.attrs["packed_by"] = "frontier_pack_gluon_helicity.py " + " ".join(sys.argv[1:])
