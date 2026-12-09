@@ -7,7 +7,7 @@
 #SBATCH -o ./logs/pt2_a09m310_streamd_frontier_direction_y_flux_%j.out
 #SBATCH -e ./logs/pt2_a09m310_streamd_frontier_direction_y_flux_%j.err
 
-# Final run on Frontier, a09m310 stream d, direction x, many nodes at once: one cfg per node, each run the same 8-rank run as 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd.sh
+# Final run on Frontier, a09m310 stream d, direction y, many nodes at once: one cfg per node, each run the same 8-rank run as 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd.sh
 # (same python files, --n 1), launched through Flux inside the Slurm job instead of one srun per node: the Frontier guide does not recommend more than
 # ~100 simultaneous sruns (each one talks to the shared Slurm controller) and recommends Flux for this ("Ensemble Jobs" -> "Flux in a Slurm allocation").
 # The job measures cfg_list[ICFG_START], ..., cfg_list[ICFG_START + nodes - 1]; a cfg whose gauge file is missing is skipped (its node stays idle).
@@ -19,13 +19,13 @@
 # Test first:  ICFG_START=0 sbatch -N 2 -t 02:00:00 <this file>      (cfgs 204, 210: Flux starts both runs, about 1-2 t_src each are saved)
 # Every job runs in its own folder runs/a09m310_streamd_frontier_direction_y_flux_<jobid>, on copies of the python files; the folder also keeps this sbatch script, the Flux
 # submit script and one log per cfg (flux_logs/).
-# Direction version (a09m310/frontier_2pt_production_a09m310_stream_d_direction_y): the code takes the boost axis from BOOST_DIRECTION, but this folder is the x production (current_dir ends in _direction_y): only x is accepted:
-#     BOOST_DIRECTION=y ICFG_START=0 sbatch 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_flux.sh
-# A y or z production needs a folder of its own (a copy of this one with _direction_y or _direction_z in current_dir, RUNDIR and the direction checks).
-# Output: current_dir a09m310_final_production_3072src_8gcd_streamd_direction_y of the setup; folder and file names start with a09m310_streamd (smear_tag of the setup) and carry _direction_y. The 92 x cfgs of frontier_stream_d_directionxyz (old names, old folder) are computed again here.
+# Direction: the code takes the boost axis from BOOST_DIRECTION; this folder is the y production (current_dir ends in _direction_y): only y is accepted:
+#     BOOST_DIRECTION=y ICFG_START=0 sbatch 2pt_production_a09m310_streamd_frontier.sh
+# Each direction (x, y, z) has its own folder (..._direction_x, _direction_y, _direction_z): the same main, its own current_dir, RUNDIR and direction check.
+# Output: current_dir a09m310_final_production_3072src_streamd_frontier_direction_y of the setup; folder and file names start with a09m310_streamd_frontier (smear_tag of the setup) and carry _direction_y. The 92 y cfgs of frontier_stream_d_directionxyz (old names, old folder) are computed again here.
 # PRODUCTION (2026-12-08): job script of frontier/a09m310/frontier_2pt_production_a09m310_stream_d_direction_y: Flux, one cfg per node. Copy of frontier/final_production_frontier/8gpu/a09m310/frontier_2pt_production_a09m310_stream_d_direction_x/2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_flux.sh (md5 53c51455);
 # changed (lines marked PRODUCTION 2026-12-08): the file names, -J, the log and run-folder names, the tools copy pt2_comm_tools_Equal_energy_perp_q.py,
-# and the direction: only BOOST_DIRECTION=y (the comments above describe the base, with x read as y).
+# and the direction: only BOOST_DIRECTION=y (comments above updated to this folder on 2026-12-08).
 cd $SLURM_SUBMIT_DIR
 mkdir -p logs
 SCRIPT=2pt_production_a09m310_streamd_frontier.py

@@ -22,7 +22,7 @@
 # Direction version (a09m310/frontier_2pt_production_a09m310_stream_d_direction_x): the code takes the boost axis from BOOST_DIRECTION, but this folder is the x production (current_dir ends in _direction_x): only x is accepted:
 #     BOOST_DIRECTION=x ICFG_START=0 sbatch 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_flux.sh
 # A y or z production needs a folder of its own (a copy of this one with _direction_y or _direction_z in current_dir, RUNDIR and the direction checks).
-# Output: current_dir a09m310_final_production_3072src_8gcd_streamd_direction_x of the setup; folder and file names start with a09m310_streamd (smear_tag of the setup) and carry _direction_x. The 92 x cfgs of frontier_stream_d_directionxyz (old names, old folder) are computed again here.
+# Output (names changed 2026-12-08): current_dir a09m310_final_production_3072src_streamd_frontier_direction_x of the setup; folder and file names start with a09m310_streamd_frontier (smear_tag of the setup) and carry _direction_x. The x data made before 2026-12-08 keep the old names (a09m310_final_production_3072src_8gcd_streamd_direction_x, a09m310_streamd_coulomb_...). The 92 x cfgs of frontier_stream_d_directionxyz (old names, old folder) are computed again here.
 cd $SLURM_SUBMIT_DIR
 mkdir -p logs
 SCRIPT=2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_a09m310_streamd.py

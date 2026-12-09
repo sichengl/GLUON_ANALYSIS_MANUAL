@@ -1,6 +1,6 @@
 #PRODUCTION (2026-12-08): setup of frontier/a06m310/frontier_2pt_production_a06m310_stream_a_direction_y. Copy of frontier/final_production_frontier/8gpu/a06m310/frontier_2pt_production_a06m310_stream_a_direction_x (12-07, scratchpad only)/sepq_2pt_setup_frontier_final_8gcd_a06m310_streama.py (md5 c1d5d947).
 #Changed (marked PRODUCTION 2026-12-08 or Equal_energy_perp_q): the case Equal_energy_perp_q, cluster + stream + direction in the output names, direction y. Every physics and solver value is the base's.
-#NODE TEST setup for a06m310 (l48144f211b672m0048m024m286a, 48^3 x 144) on 1 Frontier node(s), 8 GCDs along t (18 time slices each), folder frontier/final_production_frontier/8gpu/a06m310/frontier_2pt_production_a06m310_stream_a_direction_x.
+#NODE TEST setup for a06m310 (l48144f211b672m0048m024m286a, 48^3 x 144) on 1 Frontier node(s), 8 GCDs along t (18 time slices each), folder frontier/final_production_frontier/8gpu/a06m310/frontier_2pt_production_a06m310_stream_a_direction_y.
 #PRODUCTION (2026-12-07): renamed copy of a06m310/techniques_together_test_1node/method_1_nu_post_nt_chunk_4/
 #sepq_2pt_setup_frontier_a06m310_streama_techniques_together_test.py (md5 0620538d, job 6099220), the setting decided for the Frontier a06
 #production. Changed (marked PRODUCTION): the sources (3072 per cfg instead of 24), the output names, the output folder and the tuning cache.

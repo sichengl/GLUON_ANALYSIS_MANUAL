@@ -28,6 +28,6 @@ NOT CHECKED: anything on a GPU; the new case has never run on a cluster.
 
 FILES (md5, first 8 characters)
     d5f18a27  2pt_production_a06m310_streama_frontier.py
-    5931f094  2pt_production_a06m310_streama_frontier.sh
+    d20fbf2c  2pt_production_a06m310_streama_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
     1417cc67  setup_2pt_production_a06m310_streama_frontier.py

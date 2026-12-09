@@ -13,25 +13,25 @@
 #SBATCH -o ./logs/pt2_a06m310_streama_delta_direction_z_%A_%a.out
 #SBATCH -e ./logs/pt2_a06m310_streama_delta_direction_z_%A_%a.err
 
-# PRODUCTION (2026-12-08): the Delta 2pt production of a06m310 (l48144f211b672m0048m024m286a, 48^3 x 144) stream a, direction x, with the
+# PRODUCTION (2026-12-08): the Delta 2pt production of a06m310 (l48144f211b672m0048m024m286a, 48^3 x 144) stream a, direction z, with the
 # setting decided 2026-12-08: the code of job 25015660 (a06m310/second_pass_cache_switch_test_2node_gpuA100x4: second multigrid setup pass +
 # cache switch, no nu_post). Renamed copy of that folder's 2pt_delta_a06m310_second_pass_cache_switch_test.sh (md5 d9408e29); changed (marked
 # PRODUCTION): --time, -J, the log, file and run-folder names, these comments, and the array lines (one cfg per array task). Nodes, ranks, CPU
 # binding, QUDA variables and the srun line (--kill-on-bad-exit=1, --n 1) are those of 25015660.
 # 2 gpuA100x4 nodes per cfg, 4 ranks per node, grid [1, 1, 1, 8] (18 local time slices), hostpark code, mrhs 1, nt_chunk 1, 3072 sources per cfg.
 # Array task i measures cfg_list[i] of the setup = the i-th complete gauge file l48144f211b672m0048m024m286a.<N> with N >= 1002, in order:
-#     mkdir -p logs && BOOST_DIRECTION=z sbatch --array=0-9 2pt_coulomb_boosted_sepq_3072srcs_delta_final_a06m310_streama.sh
+#     mkdir -p logs && BOOST_DIRECTION=z sbatch --array=0-9 2pt_production_a06m310_streama_delta.sh
 #     one task alone: sbatch --array=3 ...      at most K tasks (2 K nodes) at a time: --array=0-99%K
 # TIME (job 25015660: 32.91 s per source): one t_src = 128 sources = about 70 min; one cfg = 24 t_src = about 28.1 h, plus about 25 min at the start
 # (read, Coulomb gauge fixing ~19 min, HYP, two multigrid setup passes) = about 28.5 h = about 228 charged h (2 nodes x 4 GPUs). --time 32 h leaves ~12 %.
 # A task stopped at the time limit continues from its saved t_src when its index is submitted again (sbatch --array=<i> ...).
-# Output: current_dir a06m310_final_production_3072src_streama_direction_z of the setup (/work/hdd); folder and file names start with a06m310_streama
+# Output: current_dir a06m310_final_production_3072src_streama_delta_direction_z of the setup (/work/hdd); folder and file names start with a06m310_streama_delta
 # (smear_tag of the setup) and carry _direction_z.
 # Every task runs in its own folder testruns/a06m310_streama_delta_direction_z_<jobid>_<task>, on copies of the python files; the folder also keeps this sbatch script.
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.
 # PRODUCTION (2026-12-08): job script of delta/a06m310/delta_2pt_production_a06m310_stream_a_direction_z: job array, one cfg per task on 2 gpuA100x4 nodes. Copy of delta/final_decision_for_production_delta/a06m310/delta_2pt_production_a06m310_stream_a_direction_x/2pt_coulomb_boosted_sepq_3072srcs_delta_final_a06m310_streama.sh (md5 335c350d);
 # changed (lines marked PRODUCTION 2026-12-08): the file names, -J, the log and run-folder names, the tools copy pt2_comm_tools_Equal_energy_perp_q.py,
-# and the direction: only BOOST_DIRECTION=z (the comments above describe the base, with x read as z).
+# and the direction: only BOOST_DIRECTION=z (comments above updated to this folder on 2026-12-08).
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p logs
 SCRIPT=2pt_production_a06m310_streama_delta.py      # PRODUCTION
@@ -45,7 +45,7 @@ for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM"; do
     [ -f "$f" ] || { echo "missing $f in $SLURM_SUBMIT_DIR"; exit 1; }
 done
 
-# x only, checked before the run folder is made
+# z only, checked before the run folder is made
 [ "${BOOST_DIRECTION:-z}" = z ] || { echo "BOOST_DIRECTION=$BOOST_DIRECTION refused: this folder is the z production (current_dir ends in _direction_z)"; exit 1; }      # PRODUCTION 2026-12-08
 BOOST_DIRECTION=z                                 # lattice axis of the boost: z only in this folder (PRODUCTION 2026-12-08)
 

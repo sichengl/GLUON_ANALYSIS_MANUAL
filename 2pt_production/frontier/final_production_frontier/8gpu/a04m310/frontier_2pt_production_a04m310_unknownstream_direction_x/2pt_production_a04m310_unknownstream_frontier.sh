@@ -21,19 +21,19 @@
 #   12 h jobs (184 nodes or more = 46 cfgs or more):  5 t_src per job  ->  5 jobs per batch of cfgs (A to E; the last one has 4 t_src left: -t 09:30:00)
 #   24 h jobs (-p extended, at most 64 nodes = 16 cfgs, one running job per user): 11 t_src per job -> 3 jobs
 #   a 6 h job (92-183 nodes) gets 2 t_src, a 2 h job (91 nodes or fewer) not even one: do not use them for production.
-#   job A:  BOOST_DIRECTION=x ICFG_START=0 sbatch -N <4 x cfgs> 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_32gcd_a04m310_srun.sh
-#   job B:  BOOST_DIRECTION=x ICFG_START=0 sbatch -N <4 x cfgs> --dependency=afterany:<job A id> 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_32gcd_a04m310_srun.sh      (and so on)
+#   job A:  BOOST_DIRECTION=x ICFG_START=0 sbatch -N <4 x cfgs> 2pt_production_a04m310_unknownstream_frontier.sh
+#   job B:  BOOST_DIRECTION=x ICFG_START=0 sbatch -N <4 x cfgs> --dependency=afterany:<job A id> 2pt_production_a04m310_unknownstream_frontier.sh      (and so on)
 # STEP_TIME (srun's format, e.g. STEP_TIME=11:30:00) is a time limit for each cfg's run: a stuck run is killed at that time instead of keeping
 # the other nodes waiting (charged) until the job limit; its saved t_src stay on disk for a later job.
 # Every job runs in its own folder runs/a04m310_unknownstream_frontier_direction_x_srun_<jobid>, on copies of the python files; the folder also keeps this sbatch script
 # and one log per cfg (srun_logs/).
-# Only x is accepted (current_dir of the setup ends in _direction_x). Output: current_dir a04m310_final_production_3072src_32gcd_direction_x;
-# folder and file names start with a04m310_m<mass> (smear_tag of the setup) and carry _direction_x.
+# Only x is accepted (current_dir of the setup ends in _direction_x). Output: current_dir a04m310_final_production_3072src_unknownstream_frontier_direction_x;
+# folder and file names start with a04m310_unknownstream_frontier_m<mass> (smear_tag of the setup) and carry _direction_x.
 # NOT FINAL in the setup: the mass (test value -0.022) and the smearings (a09's scaled in fm).
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.
 # PRODUCTION (2026-12-08): job script of frontier/a04m310/frontier_2pt_production_a04m310_unknownstream_direction_x: one srun per cfg, 4 nodes each. Copy of frontier/final_production_frontier/8gpu/a04m310/frontier_2pt_production_a04m310_direction_x (12-07, scratchpad only)/2pt_coulomb_boosted_sepq_3072srcs_frontier_final_32gcd_a04m310_srun.sh (md5 454a2d5a);
 # changed (lines marked PRODUCTION 2026-12-08): the file names, -J, the log and run-folder names, the tools copy pt2_comm_tools_Equal_energy_perp_q.py,
-# and the direction: only BOOST_DIRECTION=x (the comments above describe the base, with x read as x).
+# and the direction: only BOOST_DIRECTION=x (comments above updated to this folder on 2026-12-08).
 cd $SLURM_SUBMIT_DIR
 mkdir -p logs
 SCRIPT=2pt_production_a04m310_unknownstream_frontier.py

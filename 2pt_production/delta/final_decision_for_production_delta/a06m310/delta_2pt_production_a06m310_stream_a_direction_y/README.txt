@@ -27,6 +27,6 @@ NOT CHECKED: anything on a GPU; the new case has never run on a cluster.
 
 FILES (md5, first 8 characters)
     069c537f  2pt_production_a06m310_streama_delta.py
-    f23c7a58  2pt_production_a06m310_streama_delta.sh
+    c1ba5db7  2pt_production_a06m310_streama_delta.sh
     a3b0880b  coulomb_smearing_boost_direction_tchunk.py
-    a18a9ba8  setup_2pt_production_a06m310_streama_delta.py
+    e3453f1c  setup_2pt_production_a06m310_streama_delta.py

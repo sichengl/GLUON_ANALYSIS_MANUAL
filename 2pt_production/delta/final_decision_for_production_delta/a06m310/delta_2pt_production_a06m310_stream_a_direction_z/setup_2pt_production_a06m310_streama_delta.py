@@ -1,6 +1,6 @@
 #PRODUCTION (2026-12-08): setup of delta/a06m310/delta_2pt_production_a06m310_stream_a_direction_z. Copy of delta/final_decision_for_production_delta/a06m310/delta_2pt_production_a06m310_stream_a_direction_x/sepq_2pt_setup_delta_final_a06m310_streama.py (md5 e94493fe).
 #Changed (marked PRODUCTION 2026-12-08 or Equal_energy_perp_q): the case Equal_energy_perp_q, cluster + stream + direction in the output names, direction z. Every physics and solver value is the base's.
-#NODE TEST setup for a06m310 (l48144f211b672m0048m024m286a, 48^3 x 144) on 2 Delta gpuA100x4 node(s), 8 GPUs along t (18 time slices each), folder a06m310/delta_2pt_production_a06m310_stream_a_direction_x.
+#NODE TEST setup for a06m310 (l48144f211b672m0048m024m286a, 48^3 x 144) on 2 Delta gpuA100x4 node(s), 8 GPUs along t (18 time slices each), folder a06m310/delta_2pt_production_a06m310_stream_a_direction_z.
 #PRODUCTION (2026-12-08): renamed copy of a06m310/second_pass_cache_switch_test_2node_gpuA100x4/
 #sepq_2pt_setup_delta_a06m310_streama_second_pass_cache_switch_test.py (md5 1e4c2d0b, job 25015660), the setting decided for the Delta a06
 #production. Changed (marked PRODUCTION): the sources (3072 per cfg instead of 24, the layout of the Frontier a06 production), the output names,

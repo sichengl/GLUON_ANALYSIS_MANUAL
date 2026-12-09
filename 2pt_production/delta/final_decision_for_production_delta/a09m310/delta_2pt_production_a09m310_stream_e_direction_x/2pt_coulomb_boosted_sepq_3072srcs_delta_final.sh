@@ -21,7 +21,7 @@
 # Direction version (a09m310/delta_2pt_production_a09m310_stream_e_direction_x): the code takes the boost axis from BOOST_DIRECTION, but this folder is the x production (current_dir ends in _direction_x): only x is accepted:
 #     BOOST_DIRECTION=x sbatch 2pt_coulomb_boosted_sepq_3072srcs_delta_final.sh        first test, one task:  BOOST_DIRECTION=x sbatch --array=0 ...
 # A y or z production needs a folder of its own (a copy of this one with _direction_y or _direction_z in current_dir, RUNDIR and the direction checks).
-# Output: current_dir a09m310_final_production_3072src_streame_direction_x of the setup; folder and file names start with a09m310_streame (smear_tag of the setup) and carry _direction_x.
+# Output (names changed 2026-12-08): current_dir a09m310_final_production_3072src_streame_delta_direction_x of the setup; folder and file names start with a09m310_streame_delta (smear_tag of the setup) and carry _direction_x. The x data made before 2026-12-08 keep the old names (a09m310_final_production_3072src_streame_direction_x, a09m310_streame_coulomb_...).
 # Time (from the tuning and stream-e test timings): about 13 s per source (2 x 3.8 s inversions, 4 x (0.17 s sink smearing + 1.06 s contraction),
 # 0.6 s phases), so about 11.4 h per cfg and 34 h per task. Output about 5.6 GB per cfg (0.23 GB per t_src), 1.1 TB for the 200 cfgs.
 # Every task runs in its own folder testruns/a09m310_streame_direction_x_<jobid>_<task>, on copies of the python files; the folder also keeps this sbatch script.

@@ -28,6 +28,6 @@ NOT CHECKED: anything on a GPU; the new case has never run on a cluster.
 
 FILES (md5, first 8 characters)
     54ddb7ff  2pt_production_a04m310_unknownstream_frontier.py
-    d75cd5da  2pt_production_a04m310_unknownstream_frontier.sh
+    4c1b6f12  2pt_production_a04m310_unknownstream_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
-    bc8a4131  setup_2pt_production_a04m310_unknownstream_frontier.py
+    429483af  setup_2pt_production_a04m310_unknownstream_frontier.py

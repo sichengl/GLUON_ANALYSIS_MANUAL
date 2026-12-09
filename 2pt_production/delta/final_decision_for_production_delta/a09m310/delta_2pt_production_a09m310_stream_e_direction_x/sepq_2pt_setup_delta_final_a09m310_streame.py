@@ -82,7 +82,9 @@ src_phase_sign = -1
 n_spatial_src = len(delta_params.x_base) * len(delta_params.y_base) * len(delta_params.z_base)
 smear_names = ["rho4p5z2p25", "rho1p5"]           # one name per row of delta_params.smear_list
 frac_str = [("%.3f" % frac).rstrip("0").rstrip(".").replace(".", "p") for rho_T, rho_z, frac in delta_params.smear_list]
-smear_tag = f"a09m310_streame_coulomb_{'-'.join(smear_names)}_frac{'-'.join(frac_str)}_smear"      # a09m310_streame_: the ensemble and the stream, in every folder and file name (the job script adds _direction_x); _smear: one smear axis per end (the _paired files of the earlier runs have separate shape and frac axes)
+cluster = "delta"      # 2026-12-08: the cluster, in every output name (the x data made before 2026-12-08 keep the old names)
+stream = "streame"      # 2026-12-08: the stream, in every output name
+smear_tag = f"a09m310_{stream}_{cluster}_coulomb_{'-'.join(smear_names)}_frac{'-'.join(frac_str)}_smear"      # 2026-12-08: ensemble, stream and cluster in every folder and file name (the main adds _direction_x); _smear: one smear axis per end
 
 P_list = np.array([[0, 0, pz] for pz in delta_params.pz_list])
 pf_forward_table    = P_list + np.array(delta_params.q_forward_list)[:, None]
@@ -120,6 +122,6 @@ transfer_note = ("P_f = P_i + q (physical momenta, equal to the labels): source 
 
 
 #======== path definitions ========
-current_dir = "/work/hdd/biqz/sliu54/2pt_production/a09m310_final_production_3072src_streame_direction_x"      # only the x production writes here: the job scripts refuse other directions
+current_dir = f"/work/hdd/biqz/sliu54/2pt_production/a09m310_final_production_3072src_{stream}_{cluster}_direction_x"      # 2026-12-08: complete names (before: a09m310_final_production_3072src_streame_direction_x); only the x production writes here: the job scripts refuse other directions
 quda_resource_path = "/u/sliu54/QUDA_resources/.cache/quda"
 gauge_file_prefix = "/work/hdd/biqz/MILC/l3296f211b630m0074m037m440e/l3296f211b630m0074m037m440e"     # stream e, copied from Frontier with Globus

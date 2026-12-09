@@ -7,8 +7,8 @@
 #SBATCH -o ./logs/pt2_a06m310_streama_frontier_direction_z_flux_%j.out
 #SBATCH -e ./logs/pt2_a06m310_streama_frontier_direction_z_flux_%j.err
 
-# PRODUCTION on Frontier, a06m310 stream a, direction x, many nodes at once: one cfg per node, each run 8 ranks on the 8 GCDs of its node (grid
-# [1, 1, 1, 8]), launched through Flux inside the Slurm job. Renamed copy of a09m310/frontier_2pt_production_a09m310_stream_d_direction_z/
+# PRODUCTION on Frontier, a06m310 stream a, direction z, many nodes at once: one cfg per node, each run 8 ranks on the 8 GCDs of its node (grid
+# [1, 1, 1, 8]), launched through Flux inside the Slurm job. Renamed copy of a09m310/frontier_2pt_production_a09m310_stream_d_direction_x/
 # 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_flux.sh (md5 53c51455, the script of the a09 x production); changed: -N, -J, the file, log
 # and run-folder names, these comments, and the lines marked PRODUCTION (a stop when the job has more nodes than runs).
 # The code is the decided setting (job 6099220): second multigrid setup pass + nu_post [8, 4, 8] + nt_chunk 4, 62.5 s per source.
@@ -18,18 +18,18 @@
 #   12 h jobs (184 nodes or more):  5 t_src per job  ->  5 jobs per batch of cfgs (A to E; the last one has 4 t_src left: -t 10:00:00)
 #   24 h jobs (-p extended, at most 64 nodes, one running job per user): 10 t_src per job -> 3 jobs
 #   a 6 h job (92-183 nodes) gets 2 t_src, a 2 h job (91 nodes or fewer) not even one: do not use them for production.
-#   job A:  BOOST_DIRECTION=z ICFG_START=0 sbatch -N <cfgs> 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_a06m310_streama_flux.sh
-#   job B:  BOOST_DIRECTION=z ICFG_START=0 sbatch -N <cfgs> --dependency=afterany:<job A id> 2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_a06m310_streama_flux.sh      (and so on)
+#   job A:  BOOST_DIRECTION=z ICFG_START=0 sbatch -N <cfgs> 2pt_production_a06m310_streama_frontier.sh
+#   job B:  BOOST_DIRECTION=z ICFG_START=0 sbatch -N <cfgs> --dependency=afterany:<job A id> 2pt_production_a06m310_streama_frontier.sh      (and so on)
 # STEP_TIME (e.g. STEP_TIME=11.5h) is a time limit for each cfg's run: a stuck run is killed at that time instead of keeping the other nodes
 # waiting (charged) until the job limit; its saved t_src stay on disk for a later job.
 # Every job runs in its own folder runs/a06m310_streama_frontier_direction_z_flux_<jobid>, on copies of the python files; the folder also keeps this sbatch script,
 # the Flux submit script and one log per cfg (flux_logs/).
-# Only x is accepted (current_dir of the setup ends in _direction_z). Output: current_dir a06m310_final_production_3072src_8gcd_streama_direction_z;
-# folder and file names start with a06m310_streama (smear_tag of the setup) and carry _direction_z.
+# Only z is accepted (current_dir of the setup ends in _direction_z). Output: current_dir a06m310_final_production_3072src_streama_frontier_direction_z;
+# folder and file names start with a06m310_streama_frontier (smear_tag of the setup) and carry _direction_z.
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.
 # PRODUCTION (2026-12-08): job script of frontier/a06m310/frontier_2pt_production_a06m310_stream_a_direction_z: Flux, one cfg per node. Copy of frontier/final_production_frontier/8gpu/a06m310/frontier_2pt_production_a06m310_stream_a_direction_x (12-07, scratchpad only)/2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_a06m310_streama_flux.sh (md5 0787cd8d);
 # changed (lines marked PRODUCTION 2026-12-08): the file names, -J, the log and run-folder names, the tools copy pt2_comm_tools_Equal_energy_perp_q.py,
-# and the direction: only BOOST_DIRECTION=z (the comments above describe the base, with x read as z).
+# and the direction: only BOOST_DIRECTION=z (comments above updated to this folder on 2026-12-08).
 cd $SLURM_SUBMIT_DIR
 mkdir -p logs
 SCRIPT=2pt_production_a06m310_streama_frontier.py

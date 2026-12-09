@@ -18,18 +18,18 @@
 # and [1.5, 1.5, 0] at source and sink (the full 2 x 2 smearing matrix) and three gammas: the 6 x 6 GEVP matrix. 2pt (pion + proton), sepq kinematics,
 # Coulomb-gauge boosted smearing, 4 A100-40GB GPUs on one Delta gpuA100x4 node, grid [1,1,1,4].
 # Array task i measures cfg_list[i], cfg_list[i+1], cfg_list[i+2] (--n 3): 267 tasks for the 800 cfgs, the last one has 2 cfgs.
-# Direction version (a09m310/delta_2pt_production_a09m310_stream_e_direction_y): the code takes the boost axis from BOOST_DIRECTION, but this folder is the x production (current_dir ends in _direction_y): only x is accepted:
-#     BOOST_DIRECTION=y sbatch 2pt_coulomb_boosted_sepq_3072srcs_delta_final.sh        first test, one task:  BOOST_DIRECTION=y sbatch --array=0 ...
-# A y or z production needs a folder of its own (a copy of this one with _direction_y or _direction_z in current_dir, RUNDIR and the direction checks).
-# Output: current_dir a09m310_final_production_3072src_streame_direction_y of the setup; folder and file names start with a09m310_streame (smear_tag of the setup) and carry _direction_y.
+# Direction: the code takes the boost axis from BOOST_DIRECTION; this folder is the y production (current_dir ends in _direction_y): only y is accepted:
+#     BOOST_DIRECTION=y sbatch 2pt_production_a09m310_streame_delta.sh        first test, one task:  BOOST_DIRECTION=y sbatch --array=0 ...
+# Each direction (x, y, z) has its own folder (..._direction_x, _direction_y, _direction_z): the same main, its own current_dir, RUNDIR and direction check.
+# Output: current_dir a09m310_final_production_3072src_streame_delta_direction_y of the setup; folder and file names start with a09m310_streame_delta (smear_tag of the setup) and carry _direction_y.
 # Time (from the tuning and stream-e test timings): about 13 s per source (2 x 3.8 s inversions, 4 x (0.17 s sink smearing + 1.06 s contraction),
-# 0.6 s phases), so about 11.4 h per cfg and 34 h per task. Output about 5.6 GB per cfg (0.23 GB per t_src), 1.1 TB for the 200 cfgs.
+# 0.6 s phases), so about 11.4 h per cfg and 34 h per task. Output about 5.6 GB per cfg (0.23 GB per t_src), about 4.5 TB for the 800 cfgs.
 # Every task runs in its own folder testruns/a09m310_streame_delta_direction_y_<jobid>_<task>, on copies of the python files; the folder also keeps this sbatch script.
 # A task killed at the time limit can be resubmitted (sbatch --array=<task> ...): the per-t_src parts already on disk are skipped.
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.
 # PRODUCTION (2026-12-08): job script of delta/a09m310/delta_2pt_production_a09m310_stream_e_direction_y: job array, 3 cfgs per task on one gpuA100x4 node. Copy of delta/final_decision_for_production_delta/a09m310/delta_2pt_production_a09m310_stream_e_direction_x/2pt_coulomb_boosted_sepq_3072srcs_delta_final.sh (md5 678ebda9);
 # changed (lines marked PRODUCTION 2026-12-08): the file names, -J, the log and run-folder names, the tools copy pt2_comm_tools_Equal_energy_perp_q.py,
-# and the direction: only BOOST_DIRECTION=y (the comments above describe the base, with x read as y).
+# and the direction: only BOOST_DIRECTION=y (comments above updated to this folder on 2026-12-08).
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p logs
 SCRIPT=2pt_production_a09m310_streame_delta.py
@@ -43,7 +43,7 @@ for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM"; do
     [ -f "$f" ] || { echo "missing $f in $SLURM_SUBMIT_DIR"; exit 1; }
 done
 
-# x only, checked before the run folder is made
+# y only, checked before the run folder is made
 [ "${BOOST_DIRECTION:-y}" = y ] || { echo "BOOST_DIRECTION=$BOOST_DIRECTION refused: this folder is the y production (current_dir ends in _direction_y)"; exit 1; }      # PRODUCTION 2026-12-08
 BOOST_DIRECTION=y                                 # lattice axis of the boost: y only in this folder (PRODUCTION 2026-12-08)
 

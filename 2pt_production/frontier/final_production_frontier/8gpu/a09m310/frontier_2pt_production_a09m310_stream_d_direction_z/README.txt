@@ -25,6 +25,6 @@ NOT CHECKED: anything on a GPU; the new case has never run on a cluster.
 
 FILES (md5, first 8 characters)
     074b82f4  2pt_production_a09m310_streamd_frontier.py
-    75faf727  2pt_production_a09m310_streamd_frontier.sh
+    e5c6ba81  2pt_production_a09m310_streamd_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
     e1c15d5c  setup_2pt_production_a09m310_streamd_frontier.py
