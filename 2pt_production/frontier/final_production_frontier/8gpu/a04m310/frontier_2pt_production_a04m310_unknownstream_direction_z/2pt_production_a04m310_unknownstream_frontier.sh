@@ -29,7 +29,7 @@
 # and one log per cfg (srun_logs/).
 # Only z is accepted (current_dir of the setup ends in _direction_z). Output: current_dir a04m310_final_production_3072src_unknownstream_frontier_direction_z;
 # folder and file names start with a04m310_unknownstream_frontier_m<mass> (smear_tag of the setup) and carry _direction_z.
-# NOT FINAL in the setup: the mass (test value -0.022) and the smearings (a09's scaled in fm).
+# NOT FINAL in the setup: the smearings (a09's scaled in fm). The mass is the tuned -0.0358 (2026-12-08, Frontier pion scan).
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.
 # PRODUCTION (2026-12-08): job script of frontier/a04m310/frontier_2pt_production_a04m310_unknownstream_direction_z: one srun per cfg, 4 nodes each. Copy of frontier/final_production_frontier/8gpu/a04m310/frontier_2pt_production_a04m310_direction_x (12-07, scratchpad only)/2pt_coulomb_boosted_sepq_3072srcs_frontier_final_32gcd_a04m310_srun.sh (md5 454a2d5a);
 # changed (lines marked PRODUCTION 2026-12-08): the file names, -J, the log and run-folder names, the tools copy pt2_comm_tools_Equal_energy_perp_q.py,

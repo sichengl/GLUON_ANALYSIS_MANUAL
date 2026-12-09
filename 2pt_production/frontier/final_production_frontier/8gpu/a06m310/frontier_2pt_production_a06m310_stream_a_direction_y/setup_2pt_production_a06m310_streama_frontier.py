@@ -1,5 +1,7 @@
 #PRODUCTION (2026-12-08): setup of frontier/a06m310/frontier_2pt_production_a06m310_stream_a_direction_y. Copy of frontier/final_production_frontier/8gpu/a06m310/frontier_2pt_production_a06m310_stream_a_direction_x (12-07, scratchpad only)/sepq_2pt_setup_frontier_final_8gcd_a06m310_streama.py (md5 c1d5d947).
 #Changed (marked PRODUCTION 2026-12-08 or Equal_energy_perp_q): the case Equal_energy_perp_q, cluster + stream + direction in the output names, direction y. Every physics and solver value is the base's.
+#SOURCES (2026-12-08, decided): 36 t_src x 3 x x 3 y x 3 z = 972 sources per cfg and direction (t step 4, x/y/z step 16) instead of
+#24 x 4 x 4 x 8 = 3072; the output folder says 972src. Lines marked SOURCES. Delta and Frontier keep the same sources for a cfg.
 #NODE TEST setup for a06m310 (l48144f211b672m0048m024m286a, 48^3 x 144) on 1 Frontier node(s), 8 GCDs along t (18 time slices each), folder frontier/final_production_frontier/8gpu/a06m310/frontier_2pt_production_a06m310_stream_a_direction_y.
 #PRODUCTION (2026-12-07): renamed copy of a06m310/techniques_together_test_1node/method_1_nu_post_nt_chunk_4/
 #sepq_2pt_setup_frontier_a06m310_streama_techniques_together_test.py (md5 0620538d, job 6099220), the setting decided for the Frontier a06
@@ -33,10 +35,10 @@ delta_params.cfg_first = 1002                              # NODE TEST: the firs
 delta_params.cfg_step = 6
 
 #sources of the first cfg; they move by temporal_shift and spatial_shift from one cfg to the next
-delta_params.t_base = np.arange(0, delta_params.GLt, 6)      # 24 t_src (PRODUCTION: a09's step 4 in fm)
-delta_params.x_base = np.arange(0, delta_params.GLs, 12)     # 4 x (PRODUCTION: a09's step 8 in fm)
-delta_params.y_base = np.arange(0, delta_params.GLs, 12)     # 4 y
-delta_params.z_base = np.arange(0, delta_params.GLs, 6)      # 8 z (PRODUCTION: a09's step 4 in fm)      # 24 x 4 x 4 x 8 = 3072 sources, the a09 production layout
+delta_params.t_base = np.arange(0, delta_params.GLt, 4)      # 36 t_src (SOURCES 2026-12-08; was step 6: 24 t_src)
+delta_params.x_base = np.arange(0, delta_params.GLs, 16)     # 3 x (SOURCES 2026-12-08; was step 12: 4 x)
+delta_params.y_base = np.arange(0, delta_params.GLs, 16)     # 3 y (SOURCES 2026-12-08; was step 12: 4 y)
+delta_params.z_base = np.arange(0, delta_params.GLs, 16)     # 3 z (SOURCES 2026-12-08; was step 6: 8 z)      # 36 x 3 x 3 x 3 = 972 sources per cfg and direction
 delta_params.spatial_shift = 5                          # NODE TEST: the default 3 is not coprime to 48
 
 #QUDA: grid of 8 GPUs along t (NODE TEST), clover Wilson Dirac operator, multigrid solver
@@ -157,6 +159,6 @@ transfer_note = ("P_f = P_i + q (physical momenta, equal to the labels): source 
 
 
 #======== path definitions ========
-current_dir = f"/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a06m310_final_production_3072src_{stream}_{cluster}_direction_y"      # PRODUCTION 2026-12-08: only the direction-y production writes here: the job script refuses other directions
+current_dir = f"/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a06m310_final_production_972src_{stream}_{cluster}_direction_y"      # PRODUCTION 2026-12-08: only the direction-y production writes here: the job script refuses other directions
 quda_resource_path = "/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/.cache/quda_a06m310_final_8gcd"      # PRODUCTION: ONE tuning cache for every run, started from a copy of the tunecache.tsv of job 6099220 (README.txt) so that no run tunes
 gauge_file_prefix = f"{gauge_dir}/{ensemble}"     # gauge file of cfg N: {gauge_file_prefix}.{N}

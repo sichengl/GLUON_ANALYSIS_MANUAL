@@ -1,7 +1,7 @@
 frontier_2pt_production_a04m310_unknownstream_direction_z (written 2026-12-08): 2pt production of a04m310 unknownstream on frontier, boost direction z only.
 
 THE CODE
-    setting   the Frontier a04 setting decided 2026-12-07 = the code of job 6097266 (second pass + nt_chunk 2): 4 nodes (32 GCDs) per cfg, one srun per cfg. Mass -0.022 and c_SW 1.03144 are TEST values until the pion scan gives the tuned mass
+    setting   the Frontier a04 setting decided 2026-12-07 = the code of job 6097266 (second pass + nt_chunk 2): 4 nodes (32 GCDs) per cfg, one srun per cfg. Mass -0.0358: tuned on the Frontier pion scan (2026-12-08; it replaced the test value -0.022); c_SW 1.03144 from the HYP plaquette (the scan gives 1.031446)
     base      frontier/final_production_frontier/8gpu/a04m310/frontier_2pt_production_a04m310_direction_x (12-07, scratchpad only)
     new       the 2pt case Equal_energy_perp_q: q = (+-1, +-1, 0), p_f = (qx, 0, pz), p_i = p_f - q = (0, -qy, pz): E_f = E_i, xi = 0, t = -q_T^2
               (lines marked Equal_energy_perp_q in the main and the setup; tools/pt2_comm_tools_Equal_energy_perp_q.py = tools/pt2_comm_tools.py + the case)
@@ -28,6 +28,6 @@ NOT CHECKED: anything on a GPU; the new case has never run on a cluster.
 
 FILES (md5, first 8 characters)
     54ddb7ff  2pt_production_a04m310_unknownstream_frontier.py
-    e383956b  2pt_production_a04m310_unknownstream_frontier.sh
+    9b41bf79  2pt_production_a04m310_unknownstream_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
-    b1b93afa  setup_2pt_production_a04m310_unknownstream_frontier.py
+    b97d3f33  setup_2pt_production_a04m310_unknownstream_frontier.py

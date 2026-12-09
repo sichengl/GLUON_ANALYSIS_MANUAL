@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --account=biqz-delta-gpu
 #SBATCH --partition=gpuA100x4
-#SBATCH --time=32:00:00
+#SBATCH --time=12:00:00
 #SBATCH --nodes=2
 #SBATCH --ntasks-per-node=4
 #SBATCH --cpus-per-task=16
@@ -19,14 +19,15 @@
 # nu_post). Its job script differs from 25015660's only in names and a QUDA profile variable of the test. Renamed copy of that folder's 2pt_delta_a06m310_second_pass_cache_switch_test.sh (md5 d9408e29); changed (marked
 # PRODUCTION): --time, -J, the log, file and run-folder names, these comments, and the array lines (one cfg per array task). Nodes, ranks, CPU
 # binding, QUDA variables and the srun line (--kill-on-bad-exit=1, --n 1) are those of 25015660.
-# 2 gpuA100x4 nodes per cfg, 4 ranks per node, grid [1, 1, 1, 8] (18 local time slices), hostpark code, mrhs 1, nt_chunk 1, 3072 sources per cfg.
+# 2 gpuA100x4 nodes per cfg, 4 ranks per node, grid [1, 1, 1, 8] (18 local time slices), hostpark code, mrhs 1, nt_chunk 1, 972 sources per cfg (36 t_src x 3 x 3 x 3; SOURCES 2026-12-08).
 # Array task i measures cfg_list[i] of the setup = the i-th complete gauge file l48144f211b672m0048m024m286a.<N> with N >= 1002, in order:
 #     mkdir -p logs && BOOST_DIRECTION=x sbatch --array=0-9 2pt_production_a06m310_streama_delta.sh
 #     one task alone: sbatch --array=3 ...      at most K tasks (2 K nodes) at a time: --array=0-99%K
-# TIME (job 25038828: 31.61 s per source): one t_src = 128 sources = about 67 min; one cfg = 24 t_src = about 27.0 h, plus about 25 min at the start
-# (read, Coulomb gauge fixing ~19 min, HYP, two multigrid setup passes) = about 27.4 h = about 219 charged h (2 nodes x 4 GPUs). --time 32 h leaves ~17 %.
+# TIME (job 25038828: 31.61 s per source; SOURCES 2026-12-08: 972 per cfg): one t_src = 27 sources = about 14 min; one cfg = 36 t_src = about 8.5 h,
+# plus about 25 min at the start (read, Coulomb gauge fixing ~19 min, HYP, two multigrid setup passes) and a few minutes of saves = about 9.0 h
+# = about 72 GPU hours (2 nodes x 4 GPUs). --time 12 h leaves ~33 %.
 # A task stopped at the time limit continues from its saved t_src when its index is submitted again (sbatch --array=<i> ...).
-# Output: current_dir a06m310_final_production_3072src_streama_delta_direction_x of the setup (/work/hdd); folder and file names start with a06m310_streama_delta
+# Output: current_dir a06m310_final_production_972src_streama_delta_direction_x of the setup (/work/hdd); folder and file names start with a06m310_streama_delta
 # (smear_tag of the setup) and carry _direction_x.
 # Every task runs in its own folder testruns/a06m310_streama_delta_direction_x_<jobid>_<task>, on copies of the python files; the folder also keeps this sbatch script.
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.

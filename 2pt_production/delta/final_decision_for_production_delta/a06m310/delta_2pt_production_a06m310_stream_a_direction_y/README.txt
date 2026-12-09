@@ -6,6 +6,7 @@ THE CODE
     new       the 2pt case Equal_energy_perp_q: q = (+-1, +-1, 0), p_f = (qx, 0, pz), p_i = p_f - q = (0, -qy, pz): E_f = E_i, xi = 0, t = -q_T^2
               (lines marked Equal_energy_perp_q in the main and the setup; tools/pt2_comm_tools_Equal_energy_perp_q.py = tools/pt2_comm_tools.py + the case)
     names     ensemble, stream, cluster and direction in every output folder and file name (setup: cluster, stream, smear_tag, current_dir)
+    sources   36 t_src x 3 x x 3 y x 3 z = 972 per cfg and direction (decided 2026-12-08; was 24 x 4 x 4 x 8 = 3072), the same on Delta and Frontier
     direction the job script accepts only BOOST_DIRECTION=y; the main is the same file in the x, y and z folders
     gauge: as the base folder
 Everything else (physics, solver, MPI layout, job layout) is the base's. Delta and Frontier folders of one ensemble and stream give a cfg
@@ -30,6 +31,6 @@ NOT CHECKED: anything on a GPU with this file; the new case has never run on a c
 
 FILES (md5, first 8 characters)
     7afe8253  2pt_production_a06m310_streama_delta.py
-    db5ebb18  2pt_production_a06m310_streama_delta.sh
+    964ee8cb  2pt_production_a06m310_streama_delta.sh
     a3b0880b  coulomb_smearing_boost_direction_tchunk.py
-    95c83bff  setup_2pt_production_a06m310_streama_delta.py
+    2a5f6dcd  setup_2pt_production_a06m310_streama_delta.py

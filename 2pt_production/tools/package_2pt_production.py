@@ -51,20 +51,20 @@ import h5py
 
 #======== the runs: RUNS[cluster][lattice][stream][direction] = folder of the per-cfg files (the gevp_dir of the job), output folder, cases ========
 #pt2_dir = <current_dir of the setup>/<smear_tag of the setup>_direction_<d>_GEVP_sepq_<n_src>src_phyp_fb_tsep<tsep_max>, as the main builds it.
-#Edit an entry when a setup changes its current_dir or smear_tag (a04: the mass is in the name; it is still the test value -0.022).
+#Edit an entry when a setup changes its current_dir or smear_tag (a04: the mass is in the name; the tuned -0.0358 since 2026-12-08, before the test value -0.022).
 CASES_OLD = ["forward", "sym_0xi", "sym_non0xi", "asy_0xi", "asy_non0xi", "plain"]                            # the three old a09 x runs: 12 per-cfg files
 CASES_NEW = ["forward", "sym_0xi", "sym_non0xi", "asy_0xi", "asy_non0xi", "Equal_energy_perp_q", "plain"]     # the new code (2026-12-08): 14 per-cfg files
 D = "/work/hdd/biqz/sliu54/2pt_production"                                                       # Delta output root
 F = "/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production"                  # Frontier output root (Orion)
 A09 = "coulomb_rho4p5z2p25-rho1p5_frac0p8-0_smear"          # a09m310 smearings [4.5, 2.25, 0.8], [1.5, 1.5, 0]
 A06 = "coulomb_rho6p75z3p375-rho2p25_frac0p8-0_smear"       # a06m310 smearings [6.75, 3.375, 0.8], [2.25, 2.25, 0]
-A04 = "m-0.0220_coulomb_rho9z4p5-rho3_frac0p8-0_smear"      # a04m310 mass (TEST value) and smearings [9, 4.5, 0.8], [3, 3, 0]
+A04 = "m-0.0358_coulomb_rho9z4p5-rho3_frac0p8-0_smear"      # a04m310 mass (tuned 2026-12-08) and smearings [9, 4.5, 0.8], [3, 3, 0]
 RUNS = {
     "delta": {
         "a09": {
             "streame": {
-                "x": dict(pt2_dir=f"{D}/a09m310_final_production_3072src_streame_direction_x/a09m310_streame_{A09}_direction_x_GEVP_sepq_3072src_phyp_fb_tsep20",
-                          save_dir=f"{D}/packed/a09m310_final_production_byq_streame_delta_direction_x", cases=CASES_OLD),      # OLD code, old names (no cluster); uploaded 2026-11-26, not run on Delta as far as known
+                "x": dict(pt2_dir=f"{D}/a09m310_final_production_3072src_streame_delta_direction_x/a09m310_streame_delta_{A09}_direction_x_GEVP_sepq_3072src_phyp_fb_tsep20",
+                          save_dir=f"{D}/packed/a09m310_final_production_byq_streame_delta_direction_x", cases=CASES_OLD),      # OLD code (no new case), names of its setup since 2026-12-08; not run on Delta as far as known (before 12-08 it would have written a09m310_final_production_3072src_streame_direction_x/a09m310_streame_...)
                 "y": dict(pt2_dir=f"{D}/a09m310_final_production_3072src_streame_delta_direction_y/a09m310_streame_delta_{A09}_direction_y_GEVP_sepq_3072src_phyp_fb_tsep20",
                           save_dir=f"{D}/packed/a09m310_final_production_byq_streame_delta_direction_y", cases=CASES_NEW),
                 "z": dict(pt2_dir=f"{D}/a09m310_final_production_3072src_streame_delta_direction_z/a09m310_streame_delta_{A09}_direction_z_GEVP_sepq_3072src_phyp_fb_tsep20",
@@ -77,11 +77,16 @@ RUNS = {
         },
         "a06": {
             "streama": {
-                d: dict(pt2_dir=f"{D}/a06m310_final_production_3072src_streama_delta_direction_{d}/a06m310_streama_delta_{A06}_direction_{d}_GEVP_sepq_3072src_phyp_fb_tsep30",
+                d: dict(pt2_dir=f"{D}/a06m310_final_production_972src_streama_delta_direction_{d}/a06m310_streama_delta_{A06}_direction_{d}_GEVP_sepq_972src_phyp_fb_tsep30",
                         save_dir=f"{D}/packed/a06m310_final_production_byq_streama_delta_direction_{d}", cases=CASES_NEW) for d in "xyz"
             },
         },
-        "a04": {},                                         # no Delta a04 production folder
+        "a04": {
+            "unknownstream": {
+                d: dict(pt2_dir=f"{D}/a04m310_final_production_3072src_unknownstream_delta_direction_{d}/a04m310_unknownstream_delta_{A04}_direction_{d}_GEVP_sepq_3072src_phyp_fb_tsep42",
+                        save_dir=f"{D}/packed/a04m310_final_production_byq_unknownstream_delta_direction_{d}", cases=CASES_NEW) for d in "xyz"
+            },
+        },                                                 # Delta a04 production folders (2026-12-08); the same mass in the name as Frontier (A04)
     },
     "frontier": {
         "a09": {
@@ -104,7 +109,7 @@ RUNS = {
         },
         "a06": {
             "streama": {
-                d: dict(pt2_dir=f"{F}/a06m310_final_production_3072src_streama_frontier_direction_{d}/a06m310_streama_frontier_{A06}_direction_{d}_GEVP_sepq_3072src_phyp_fb_tsep30",
+                d: dict(pt2_dir=f"{F}/a06m310_final_production_972src_streama_frontier_direction_{d}/a06m310_streama_frontier_{A06}_direction_{d}_GEVP_sepq_972src_phyp_fb_tsep30",
                         save_dir=f"{F}/packed/a06m310_final_production_byq_streama_frontier_direction_{d}", cases=CASES_NEW) for d in "xyz"
             },
         },

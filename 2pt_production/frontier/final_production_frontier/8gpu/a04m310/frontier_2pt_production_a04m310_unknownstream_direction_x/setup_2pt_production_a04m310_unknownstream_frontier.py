@@ -5,7 +5,7 @@
 #(md5 042324e9, job 6097266), the setting decided for the Frontier a04 production. Changed (marked PRODUCTION): the sources (3072 per cfg instead
 #of 24), the output names (now with the mass), the output folder and the tuning cache. Every other value is that of job 6097266: grid, c_SW,
 #multigrid blocks, mrhs 1, gauge fixing 80000 steps, nt_chunk 2, smearings, tsep_max 42.
-#NOT FINAL: the mass -0.022 is the TEST value (the a04 mass tuning is not finished) and the smearings are a09's scaled in fm, not tuned on a04.
+#NOT FINAL: the smearings are a09's scaled in fm, not tuned on a04. MASS (2026-12-08): -0.0358, tuned on the Frontier pion scan (mass line below).
 #The mass is part of every output folder and file name, so runs at different masses can never mix.
 #NU POST TEST (2026-12-06): renamed copy of a04m310/multigrid_setup_test_4node/method_2_second_setup_pass/sepq_2pt_setup_frontier_a04m310_multigrid_setup_test.py
 #(md5 df4160b4, job 6092661) for the a04 nu_post and nt_chunk test (../README.txt). Changed (marked NU POST TEST): the test and method name in the
@@ -42,7 +42,7 @@ delta_params.z_base = np.arange(0, delta_params.GLs, 8)      # 8 z (PRODUCTION: 
 
 #QUDA: grid of 32 GPUs along t (NODE TEST), clover Wilson Dirac operator, multigrid solver
 delta_params.grid_size = [1, 1, 1, 32]                # NODE TEST: 4 node(s) x 8 GCDs
-delta_params.mass = -0.022                          # PRODUCTION: NOT FINAL. TEST VALUE until the a04 mass tuning is finished; set the tuned mass here before the production
+delta_params.mass = -0.0358                         # MASS 2026-12-08: tuned on the Frontier pion scan (masses -0.032 .. -0.037, 10 cfgs, point sources): a M_pi = 0.068 (the sea pion, 315 MeV) at m = -0.03576(6) (linear fit of (a M_pi)^2; quadratic -0.03575), rounded to 4 decimals (a M_pi ~0.0676)
 delta_params.tol = 1e-8
 delta_params.maxiter = 1000
 delta_params.clover_coeff_t = 1.03144                  # FRONTIER MG TEST: c_SW from the HYP plaquette

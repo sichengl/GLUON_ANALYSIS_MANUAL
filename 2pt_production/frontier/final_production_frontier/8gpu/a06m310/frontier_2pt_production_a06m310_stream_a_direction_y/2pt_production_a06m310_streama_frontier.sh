@@ -13,18 +13,18 @@
 # and run-folder names, these comments, and the lines marked PRODUCTION (a stop when the job has more nodes than runs).
 # The code is the decided setting (job 6099220): second multigrid setup pass + nu_post [8, 4, 8] + nt_chunk 4, 62.5 s per source.
 # The job measures cfg_list[ICFG_START], ..., cfg_list[ICFG_START + nodes - 1] of the setup (the complete gauge files on Orion, in order).
-# TIME: one t_src = 128 sources = about 2.2 h; a run saves after every t_src and a later job skips the saved ones. A job start costs about
-# 15 min (read, Coulomb gauge fixing, HYP, multigrid setup). One cfg = 24 t_src = about 53.5 node-hours, so a cfg needs several jobs:
-#   12 h jobs (184 nodes or more):  5 t_src per job  ->  5 jobs per batch of cfgs (A to E; the last one has 4 t_src left: -t 10:00:00)
-#   24 h jobs (-p extended, at most 64 nodes, one running job per user): 10 t_src per job -> 3 jobs
-#   a 6 h job (92-183 nodes) gets 2 t_src, a 2 h job (91 nodes or fewer) not even one: do not use them for production.
+# TIME (SOURCES 2026-12-08: 972 sources per cfg): one t_src = 27 sources = about 28 min; a run saves after every t_src and a later job skips the
+# saved ones. A job start costs about 15 min (read, Coulomb gauge fixing, HYP, multigrid setup). One cfg = 36 t_src = about 17.1 node-hours:
+#   12 h jobs (184 nodes or more):  about 25 t_src per job  ->  2 jobs per batch of cfgs (A, then B for the last ~11 t_src: -t 06:30:00)
+#   24 h jobs (-p extended, at most 64 nodes, one running job per user): the whole cfg in one job
+#   a 6 h job (92-183 nodes) gets about 12 t_src (3 jobs per batch), a 2 h job (91 nodes or fewer) about 3: do not use 2 h jobs for production.
 #   job A:  BOOST_DIRECTION=y ICFG_START=0 sbatch -N <cfgs> 2pt_production_a06m310_streama_frontier.sh
 #   job B:  BOOST_DIRECTION=y ICFG_START=0 sbatch -N <cfgs> --dependency=afterany:<job A id> 2pt_production_a06m310_streama_frontier.sh      (and so on)
 # STEP_TIME (e.g. STEP_TIME=11.5h) is a time limit for each cfg's run: a stuck run is killed at that time instead of keeping the other nodes
 # waiting (charged) until the job limit; its saved t_src stay on disk for a later job.
 # Every job runs in its own folder runs/a06m310_streama_frontier_direction_y_flux_<jobid>, on copies of the python files; the folder also keeps this sbatch script,
 # the Flux submit script and one log per cfg (flux_logs/).
-# Only y is accepted (current_dir of the setup ends in _direction_y). Output: current_dir a06m310_final_production_3072src_streama_frontier_direction_y;
+# Only y is accepted (current_dir of the setup ends in _direction_y). Output: current_dir a06m310_final_production_972src_streama_frontier_direction_y;
 # folder and file names start with a06m310_streama_frontier (smear_tag of the setup) and carry _direction_y.
 # Slurm opens the -o/-e files before this script starts: run "mkdir -p logs" in the submit directory before the first sbatch.
 # PRODUCTION (2026-12-08): job script of frontier/a06m310/frontier_2pt_production_a06m310_stream_a_direction_y: Flux, one cfg per node. Copy of frontier/final_production_frontier/8gpu/a06m310/frontier_2pt_production_a06m310_stream_a_direction_x (12-07, scratchpad only)/2pt_coulomb_boosted_sepq_3072srcs_frontier_final_8gcd_a06m310_streama_flux.sh (md5 0787cd8d);
