@@ -40,6 +40,11 @@ sys.excepthook = abort_on_error
 #2pt_coulomb_boosted_sepq_delta_a06m310_streama_hostpark_second_pass_cache_switch.py (md5 e02653d5, job 25015660), the setting decided for the
 #Delta a06 production: second pass of the multigrid setup + cache switch, no nu_post. The only changed line is the setup import; the timer and
 #memory log lines of the tests stay as they ran.
+#NU_POST (2026-12-08, user: "let's use nu_post for the delta a06 production too"): the six lines of job 25038828 after make_dirac_nocheck and
+#the MULTIGRID PARAMS log line, copied unchanged from a06m310/techniques_together_test_2node_gpuA100x4/method_1_cache_switch_nu_post/
+#2pt_coulomb_boosted_sepq_delta_a06m310_streama_hostpark_second_pass_cache_switch_nu_post_8_4_8.py (md5 37bbfbb7): 4 smoothing sweeps on the
+#middle multigrid level instead of 8 (the Frontier a06 production has the same lines). Marked NU_POST. The setting is now that of job 25038828:
+#second multigrid setup pass + cache switch + nu_post [8, 4, 8] (31.61 s per source; 2pt = 25015660's within solver precision, 4.0e-8).
 #
 #Final run: 2pt (pion + proton) in the sepq kinematics with the two tuned smearings of smear_list ([4.5, 2.25, 0.8] and [1.5, 1.5, 0]) and three
 #gammas. Every source smearing is inverted once and its solutions are sink smeared with every entry of smear_list, so the files hold the full
@@ -115,7 +120,14 @@ latt_info = delta_params.make_latt_info()
 if latt_info.mpi_rank == 0:
     print({**delta_params.make_run_parameters(n, t_src, x_src, y_src, z_src), "tsep_max": delta_params.tsep_max, "boost_direction": boost_direction})
 dirac = delta_params.make_dirac_nocheck(latt_info)      # NOCHECK: QUDA multigrid self-test off (make_dirac_nocheck in tools/pt2_comm_tools.py)
+#NU_POST: nu_post = smoothing sweeps after every coarse correction, one entry per level: [fine grid, middle level, coarsest level, unused, unused].
+#PyQUDA sets 8 on every level. Here the middle level gets 4 and the fine grid keeps 8 (the coarsest level has no smoother: its entry is not used).
+#QUDA reads the values when the multigrid is built (first loadGauge). The smoother keeps nu_post work vectors, so this needs no extra GPU memory.
+nu_post = list(dirac.multigrid.param.nu_post)      # NU_POST: PyQUDA's [8, 8, 8, 8, 8]
+nu_post[1] = 4                                      # NU_POST: the middle level
+dirac.multigrid.param.nu_post = nu_post             # NU_POST
 core.getLogger().info(f"MULTIGRID n_block_ortho {dirac.multigrid.param.n_block_ortho}")      # SOLVER TEST: the value in use, for the log
+core.getLogger().info(f"MULTIGRID PARAMS blocks {delta_params.multigrid} nu_pre {dirac.multigrid.param.nu_pre} nu_post {dirac.multigrid.param.nu_post} coarse_solver_tol {dirac.multigrid.param.coarse_solver_tol} coarse_solver_maxiter {dirac.multigrid.param.coarse_solver_maxiter} setup_maxiter_refresh {dirac.multigrid.param.setup_maxiter_refresh}")      # NU_POST: the values in use, for the log
 
 
 #======== gamma matrices, epsilon tensor, containers (cupy arrays: after core.init) ========

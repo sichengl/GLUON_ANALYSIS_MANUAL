@@ -6,6 +6,7 @@
 #production. Changed (marked PRODUCTION): the sources (3072 per cfg instead of 24, the layout of the Frontier a06 production), the output names,
 #the output folder and the tuning cache. Every other value is that of job 25015660: grid, mass, c_SW, multigrid blocks, mrhs 1, tolerance 1e-8,
 #gauge fixing 80000 steps, nt_chunk 1, smearings, tsep_max 30, cfgs (the complete gauge files with number >= 1002).
+#NU_POST (2026-12-08): the main now also sets nu_post [8, 4, 8] (job 25038828, whose setup has the same values as 25015660's); nothing in this file changed.
 #COMBINED TEST (2026-12-05): copy of ../multigrid_setup_test_2node_gpuA100x4/method_2_second_setup_pass/sepq_2pt_setup_delta_a06m310_streama_multigrid_setup_test.py
 #(md5 83386156, job 24901487); changed (marked COMBINED TEST): smear_tag, current_dir and quda_resource_path. Every delta_params value is 24901487's.
 #SOLVER TEST (2026-12-03): renamed copy of a06m310/2node_gpuA100x4/method_3_hostpark/sepq_2pt_setup_delta_a06m310_streama.py (md5 5d22a9e3) for the
