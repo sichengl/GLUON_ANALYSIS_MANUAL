@@ -1,0 +1,3 @@
+# Allow the complete upstream C source despite the parent ignore pattern.
+!vendor/GLU/src/Field/balls.c
+!vendor/GLU/src/Headers/balls.h

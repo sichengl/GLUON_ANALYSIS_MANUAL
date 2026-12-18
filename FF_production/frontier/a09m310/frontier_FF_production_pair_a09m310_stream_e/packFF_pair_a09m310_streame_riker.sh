@@ -1,0 +1,25 @@
+#!/bin/bash
+#SBATCH -A lgt132
+#SBATCH -p batch
+#SBATCH -N 1
+#SBATCH --exclusive
+#SBATCH -t 02:00:00
+#SBATCH -J packFF_pair_e
+#SBATCH -o ./logs/packFF_pair_a09m310_streame_riker_%j.out
+#SBATCH -e ./logs/packFF_pair_a09m310_streame_riker_%j.out
+# Packs the gluon operator of the pair q list with packFF_pair_a09m310_streame_frontier.py on a RIKER node (every packer of Orion data runs on Riker, never on a Frontier node;
+# Riker mounts /lustre/orion). In a Riker shell (ssh riker.olcf.ornl.gov), from this folder:
+#     mkdir -p logs && BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_a09m310_streame_riker.sh                     (the five q of the earlier packs)
+#     mkdir -p logs && BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_a09m310_streame_riker.sh --q 0,0,0 4,2,2      (any q of the files)
+# Python: the Riker venv /ccs/home/$USER/riker_pack_venv (numpy + h5py), as tools/package_2pt_production_pair_riker.sh. One reader process.
+set -o pipefail                    # a python failure fails the job (sacct FAILED)
+[[ $(hostname) == riker* ]] || { echo "this node is $(hostname), not Riker: submit this script on riker.olcf.ornl.gov"; exit 1; }
+unset PYTHONPATH                   # a PYTHONPATH from a Frontier environment would load the wrong numpy
+PY=/ccs/home/$USER/riker_pack_venv/bin/python
+$PY -c "import numpy, h5py" || { echo "numpy/h5py do not import with $PY"; exit 1; }
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+[ "$BOOST_DIRECTION" = x ] || [ "$BOOST_DIRECTION" = y ] || [ "$BOOST_DIRECTION" = z ] || { echo "set BOOST_DIRECTION (x, y or z) and SMEAR (hyp or flow), e.g. BOOST_DIRECTION=z SMEAR=hyp sbatch $0"; exit 1; }
+[ "$SMEAR" = hyp ] || [ "$SMEAR" = flow ] || { echo "set SMEAR (hyp or flow) and BOOST_DIRECTION (x, y or z), e.g. BOOST_DIRECTION=z SMEAR=hyp sbatch $0"; exit 1; }
+stamp() { while read line; do echo "$(date +%T) $line"; done; }     # clock time in front of every printed line
+date; hostname
+time ($PY -u /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/FF_production/frontier/a09m310/frontier_FF_production_pair_a09m310_stream_e/packFF_pair_a09m310_streame_frontier.py --smear $SMEAR --boost_direction $BOOST_DIRECTION "$@" 2>&1 | stamp)

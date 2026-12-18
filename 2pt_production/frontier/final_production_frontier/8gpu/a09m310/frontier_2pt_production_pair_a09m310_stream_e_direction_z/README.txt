@@ -43,7 +43,8 @@ CHECKED WITHOUT A GPU (2026-12-18)
 NOT CHECKED
     anything on a GPU: GPU memory (the sink phases grow from 99 to 275 momenta), the time per source (more momenta in the Fourier sum),
     the merge time on the cluster file system (one small write per pair, t_src, particle and pt2), whether the walltime and cfgs per task
-    still fit. The packer tools/package_2pt_production.py does not read the pair layout yet.
+    still fit. Packer and storage check of this layout: tools/package_2pt_production_pair.py and tools/check_2pt_storage_pair.py (tested on
+    the CPU mock output: the packs equal the old packer's for the old series, and the pair groups for the new ones).
 
 FILES (md5, first 8 characters)
     ffd57b7d  2pt_production_pair_a09m310_streame_frontier.py
