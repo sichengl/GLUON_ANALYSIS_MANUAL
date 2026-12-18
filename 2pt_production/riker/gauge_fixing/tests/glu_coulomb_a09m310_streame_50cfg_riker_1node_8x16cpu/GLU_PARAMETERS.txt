@@ -1,0 +1,90 @@
+GLU 的库仑规范固定参数
+=======================
+
+适用版本
+--------
+RJHudspith/GLU c159bbfd92f1d7f42e0c70b3c283b98ace43d12d
+SU(3)，四维，双精度，OpenMP + FFTW，非线性共轭梯度 FACG。
+本批复用 $HOME/software/GLU/riker/ready/bin/GLU。
+在 Riker 上传目录查看 cfg 204 的完整输入卡，不读取格点大文件或启动规范固定：
+
+    OMP_NUM_THREADS=1 python3 -B setup_glu_50cfg_a09m310.py card --cfg 204
+
+查看安装的 GLU 原版模板（其中的默认示例值和这次的生产参数有差异）：
+
+    OMP_NUM_THREADS=1 "$HOME/software/GLU/riker/ready/bin/GLU" --autoin=COULOMB
+
+重幺正化
+--------
+没有 REUNIT_INTERVAL 或 QUDA fixingOVR 的 reunit_interval 选项。
+普通编译中，构造 SU(3) 增量矩阵时，set_gauge_matrix 对一阶近似矩阵执行
+gram_reunit。每次增量更新都有投影，线搜索试探也会构造增量。它与按固定间隔
+重新投影所有规范链不同。累计的 g(x,t) 在时间片满足精度后由 adequate_solution
+执行 gram_reunit。完整 Coulomb 流程结束时和写出规范场之前各调用一次 latt_reunitU。
+若要加入“每 N 步对累计的 g 做投影”，必须更改迭代代码、重新编译并验证。
+当前批处理没有改变这条数值路径。
+
+可在完整输入卡中配置的项
+------------------------
+MODE               GAUGE_FIXING           执行规范固定
+HEADER             MILC                   输入单精度，magic=20103，站点顺序 0
+DIM_0 ... DIM_3    32 32 32 96            x,y,z,t，MILC 读入还会从文件头取得实际尺寸
+CONFNO             当前 cfg 的十进制编号   写出 NERSC 的 SEQUENCE_NUMBER
+CONFIG_INFO        milca09m310_32c96_e_204 示例，写入 ENSEMBLE_LABEL，逐构型生成
+GFTYPE             COULOMB                只固定库仑规范。COULOMB_RESIDUAL 还会额外处理
+                                          剩余的时间相关规范自由度，当前不启用
+ACCURACY           14                     内部阈值为 10^(-14)。若要 10^(-12)，输入 12。
+                                          该量使用 Fourier 预条件后的梯度，不能直接
+                                          当作外部测得的未预条件 theta
+MAX_ITERS          10000                  每时间片、每轮上限。接近目标可继续迭代；
+                                          困难片允许随机重启，累计迭代数可能更高
+GF_TUNE            0.08                   本 FACG 实现的后期固定步长。大部分阶段会
+                                          自动线搜索。不要填入 QUDA 的 OVR 参数 1.7
+RANDOM_TRANSFORM   NO                     初始随机规范变换可选 YES/NO，NO 不等于
+                                          禁用未收敛时的局部随机重启
+SEED               当前 cfg 的编号         非零固定种子，0 可从 /dev/urandom 取种子。
+                                          改线程数也可能改变随机序列和浮点归约顺序
+STORAGE            NERSC_NCxNC            写完整 3×3 矩阵，精度由 GLU 编译设置决定。
+                                          本批输出 IEEE64。不要切成双精度 MILC，项目
+                                          中的 PyQUDA MILC 读入器只接受 20103 单精度
+
+原始模板其余 CUT、SMEAR、HB、U1 等项按输入解析器要求保留。MODE=GAUGE_FIXING
+不执行 HYP，也不执行夸克反演。模板的 IMPROVEMENTS、FIELD_DEFINITION 不控制
+本版 Coulomb FACG 的重幺正化或迭代步长。原始输入卡是每个 cfg 的 coulomb.in。
+
+需重编译或改源码的项
+--------------------
+--with-fftw=.../           启用 Fourier 加速。批处理验证 HAVE_FFTW3_H
+--enable-GLU_GFIX_SD       改用最速下降，配合 FFTW 即 FASD
+--enable-OVERRELAXED_GF    改用 GLU 的超松弛。上游 Or.c 定义 SOR，参数范围 [0,1)，
+                           停止量也是另一种定义，不是当前使用的 FACG
+--enable-single            单精度构建，当前未启用，不能沿用双精度检验条件
+--with-NC/--with-ND        编译时指定颜色数/维数，本批为默认 3/4
+exp_exact                  编译宏，精确指数映射，替代默认一阶近似加投影
+CG_TOL                     双精度默认 5e-11，切换线搜索及方向更新的内部阈值
+PC1、PC2                    库仑线搜索探测点 0.17、0.34，另一个点是 0
+control < 8                这版 CFACG.c 的随机重启上限判据，不能仅凭 GF_GLU_FAILURES
+                           的日志值 7 推断。近阈值的续算另计。LUXURY_GAUGE 的
+                           多副本选择在 Landau 代码中，不能直接当作 Coulomb 开关
+--disable-dependency-tracking 仅影响编译期间的依赖文件生成，不影响物理结果
+
+本次 Python/Slurm 层
+-------------------
+固定 ACCURACY=14，ALPHA=0.08，MAX_ITERS=10000。每进程 16 线程，8 个进程并发。
+600 秒是单个构型整个处理过程的超时。外部未预条件 theta_mean 阈值 1e-12，
+另报最差时间片及超标片数，用于识别平均量掩盖的异常。三类 plaquette 绝对变化
+均要求 <=1e-7。不同于旧 OVR 的生产跳过门槛 2e-6。GLU 原始输入卡可调的项
+由本批脚本统一设置以避免混用参数。本批不提供随意覆写精度、算法或文件格式的开关。
+
+源码位置（行号对应上述提交）
+---------------------------
+https://github.com/RJHudspith/GLU/tree/c159bbfd92f1d7f42e0c70b3c283b98ace43d12d
+src/IO/input_reader.c             444–480  GFTYPE、ACCURACY、MAX_ITERS、GF_TUNE
+src/Wrappers/GF_wrap.c              38–60、193–203  算法选择和剩余规范固定
+src/Gfix/CG.c                       47–100  默认增量投影和 exp_exact 分支
+src/Gfix/line_search.c              29–56、99–136  探测点、试探插值及增量累乘
+src/Gfix/CFACG.c                   335–378、431–455、483–528  停止、投影和重启
+src/Headers/GLU_definitions.h      373–382、448–461  默认投影和 CG 阈值
+src/Gfix/Coulomb.c                  77–103  求解返回后的全场重幺正化
+src/IO/writers.c                   328–337  输出之前的重幺正化
+src/Gfix/Or.c                       34、278–316  仅供区别于 GLU 的另一套算法

@@ -1,5 +1,5 @@
 788001c556432d41a42ae0f37e17a6ca  .gitignore
-a58be77751c4347842e3cd12cdf8f67e  README.txt
+fd554ede11b07d4d8bd7e2e7cd7b9916  README.txt
 47ca68a68bf5a8e83c0ded8bd92dfaea  build_glu_a09m310.sh
 f917fd93745af120322eac987685ef97  compare_glu_coulomb_a09m310.py
 49020dffc425ba293e3a68b8ac98bcfd  compare_riker_scaling_a09m310.py

@@ -1,16 +1,15 @@
 """Run with python3 -B test_gauge_checks_a09m310.py. Uses tiny temporary files."""
 
+import hashlib
 import json
 from pathlib import Path
 import struct
 import tempfile
 import unittest
-from unittest.mock import patch
 
 import numpy as np
 
-from gauge_checks_a09m310 import measure
-from setup_glu_coulomb_a09m310 import milc_path, preflight_milc
+from gauge_checks_a09m310 import measure, quick_nersc
 
 
 DIMS = (3, 2, 4, 3)
@@ -72,57 +71,12 @@ def encode(u, kind, order):
         return struct.pack(order + "5I64x3I", 20103, *u.shape[:4][::-1], 0, *sums) + data
     obs = reference(u)
     header = ["BEGIN_HEADER", "DATATYPE = 4D_SU3_GAUGE_3x3",
+              "ENSEMBLE_LABEL = milca09m310_32c96_e_204", "SEQUENCE_NUMBER = 204",
               "FLOATING_POINT = IEEE64" + ("BIG" if order == ">" else "LITTLE"),
               f"CHECKSUM = {sum(words) & 0xffffffff:x}",
               f"LINK_TRACE = {obs['link_trace']:.15f}", f"PLAQUETTE = {obs['plaq'][0]:.15f}"]
     header.extend(f"DIMENSION_{i} = {size}" for i, size in enumerate(DIMS, 1))
     return ("\n".join(header) + "\nEND_HEADER\n").encode("ascii") + data
-
-
-class MilcPreflight(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = Path(tmp.name)
-        name = milc_path("e", 204).name
-        self.target = base / "gauge_e" / name
-        self.link = base / "gauge" / name
-        self.target.parent.mkdir()
-        self.link.parent.mkdir()
-        self.link.symlink_to("../gauge_e/" + name)
-
-    def sparse_target(self, order="<", magic=20103, nt=96, layout=0, size=905969760):
-        # The login check reads only the header. No large gauge is required.
-        with self.target.open("wb") as f:
-            f.write(struct.pack(order + "5I64x3I", magic, 32, 32, 32, nt, layout, 0, 0))
-            f.truncate(size)
-
-    def test_orion_relative_link_and_regular_file(self):
-        for order in ("<", ">"):
-            self.sparse_target(order=order)
-            self.assertEqual(self.link.lstat().st_size, 42)
-            self.assertEqual(preflight_milc(self.link), 905969760)
-            self.assertEqual(preflight_milc(self.target), 905969760)
-
-    def test_missing_broken_and_denied(self):
-        with self.assertRaisesRegex(ValueError, "Missing MILC file"):
-            preflight_milc(self.target)
-        with self.assertRaisesRegex(ValueError, "Broken MILC symlink"):
-            preflight_milc(self.link)
-        with self.assertRaisesRegex(ValueError, "regular MILC"):
-            preflight_milc(self.link.parent)
-        self.sparse_target()
-        with patch.object(Path, "open", side_effect=PermissionError):
-            with self.assertRaisesRegex(ValueError, "Permission denied"):
-                preflight_milc(self.link)
-
-    def test_reject_bad_targets(self):
-        for params, reason in ((dict(magic=20104), "magic"), (dict(nt=64), "dimensions"),
-                               (dict(layout=1), "natural site order"), (dict(size=42), "truncated"),
-                               (dict(size=905969759), "905969759 bytes, expected 905969760")):
-            self.sparse_target(**params)
-            with self.assertRaisesRegex(ValueError, reason):
-                preflight_milc(self.link)
 
 
 class GaugeChecks(unittest.TestCase):
@@ -143,7 +97,9 @@ class GaugeChecks(unittest.TestCase):
             obs = reference(u)
             for order in ("<", ">"):
                 with self.subTest(kind=kind, order=order):
-                    got = self.read(encode(self.u, kind, order), kind)
+                    data = encode(self.u, kind, order)
+                    got = self.read(data, kind)
+                    self.assertEqual(got["sha256"], hashlib.sha256(data).hexdigest())
                     json.dumps(got, allow_nan=False)
                     for key, expected in obs.items():
                         np.testing.assert_allclose(got[key], expected, rtol=1e-13, atol=2e-15)
@@ -152,6 +108,47 @@ class GaugeChecks(unittest.TestCase):
                             self.assertTrue(1e-9 < got[key] < 1e-6)
                         else:
                             self.assertLess(got[key], 1e-13)
+
+    def test_quick_nersc(self):
+        for order in ("<", ">"):
+            with self.subTest(order=order):
+                data = encode(self.u, "nersc", order)
+                self.path.write_bytes(data)
+                quick = quick_nersc(self.path, 204, DIMS)
+                full = measure(self.path, "nersc", DIMS, expected_cfg=204)
+                self.assertEqual(quick["checksum"], full["checksum"])
+                self.assertEqual(quick["nbytes"], len(data))
+                self.assertAlmostEqual(quick["plaq"], full["plaq"][0], places=14)
+                # Header-only inspection cannot detect a same-length payload change.
+                self.path.write_bytes(data[:-8] + bytes([data[-8] ^ 1]) + data[-7:])
+                self.assertEqual(quick_nersc(self.path, 204, DIMS), quick)
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    measure(self.path, "nersc", DIMS, expected_cfg=204)
+                self.path.write_bytes(data[:-1])
+                with self.assertRaisesRegex(ValueError, "size mismatch"):
+                    quick_nersc(self.path, 204, DIMS)
+
+    def test_nersc_identity(self):
+        data = encode(self.u, "nersc", ">")
+        for field, value in ((b"ENSEMBLE_LABEL", b"milca09m310_32c96_d_204"),
+                             (b"ENSEMBLE_LABEL", b"milca09m310_32c96_e_210"),
+                             (b"SEQUENCE_NUMBER", b"210"), (b"SEQUENCE_NUMBER", b"204.0"),
+                             (b"SEQUENCE_NUMBER", None), (b"ENSEMBLE_LABEL", None)):
+            with self.subTest(field=field, value=value):
+                start = data.index(field)
+                end = data.index(b"\n", start) + 1
+                row = b"" if value is None else field + b" = " + value + b"\n"
+                self.path.write_bytes(data[:start] + row + data[end:])
+                with self.assertRaisesRegex(ValueError, field.decode()):
+                    quick_nersc(self.path, 204, DIMS)
+                with self.assertRaisesRegex(ValueError, field.decode()):
+                    measure(self.path, "nersc", DIMS, expected_cfg=204)
+        # The header has changed, but the integer identifier and checksum have not.
+        padded = data.replace(b"SEQUENCE_NUMBER = 204", b"SEQUENCE_NUMBER = 00204")
+        self.path.write_bytes(padded)
+        got = measure(self.path, "nersc", DIMS, expected_cfg=204)
+        self.assertEqual(got["sha256"], hashlib.sha256(padded).hexdigest())
+        self.assertNotEqual(got["sha256"], hashlib.sha256(data).hexdigest())
 
     def test_periodic_pure_gauge(self):
         g = random_su3(DIMS[::-1])

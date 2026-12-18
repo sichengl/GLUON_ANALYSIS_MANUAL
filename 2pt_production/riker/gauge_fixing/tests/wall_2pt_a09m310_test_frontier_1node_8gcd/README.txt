@@ -22,7 +22,7 @@ m=-0.05138，cSW=1.04243，tol=1e-8，maxiter=1000，mrhs=12，MG blocks
 ----
 1. Mac 上传独立文件夹，不需要重新传输 gauge。
 
-    cd /Users/mcp3270/Desktop/GLUON_ANALYSIS_MANUAL/2pt_production/riker/gauge_fixing
+    cd /Users/mcp3270/Desktop/GLUON_ANALYSIS_MANUAL/2pt_production/riker/gauge_fixing/tests
     T=wall_2pt_a09m310_test_frontier_1node_8gcd
     scp -r "$T" sicheng@frontier.olcf.ornl.gov:/lustre/orion/lgt132/scratch/sicheng/
 

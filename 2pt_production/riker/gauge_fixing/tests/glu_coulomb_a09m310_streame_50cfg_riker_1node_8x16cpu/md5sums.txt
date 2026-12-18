@@ -1,0 +1,9 @@
+f6889b8269a99b1c37be2fae074a7423  GLU_PARAMETERS.txt
+8e5307ddd5ac31a456f974fce5be6351  README.txt
+cef0173bc73e27aef7c47883a6033215  compare_glu_50cfg_a09m310.py
+4af7cef4cbaae8f6dae61dcd1a68378b  gauge_checks_a09m310.py
+875293169335649c36f83d2eac9842fc  glu_50cfg_a09m310.py
+061b64f644382bc9876525deed8b83d9  glu_50cfg_a09m310.sh
+244ae7d2f349424d2bb7f2918ff0bec2  setup_glu_50cfg_a09m310.py
+d4ed57fdf5684378ee63c0ab2c5a62e9  test_gauge_checks_a09m310.py
+d8bda2452eddf4b47596688ecf153b4f  test_glu_50cfg_a09m310.py

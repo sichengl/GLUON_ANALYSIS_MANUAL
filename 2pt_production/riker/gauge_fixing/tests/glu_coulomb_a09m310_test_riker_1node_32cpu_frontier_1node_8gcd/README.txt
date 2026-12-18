@@ -10,7 +10,7 @@ a09m310 库伦规范固定对照    Riker 上的 GLU FACG 与 Frontier 上的 QU
 
 在 Mac 上执行一次。远程目标是已有的个人 Orion scratch，两个集群都可见。
 
-    cd /Users/mcp3270/Desktop/GLUON_ANALYSIS_MANUAL/2pt_production/riker/gauge_fixing
+    cd /Users/mcp3270/Desktop/GLUON_ANALYSIS_MANUAL/2pt_production/riker/gauge_fixing/tests
     T=glu_coulomb_a09m310_test_riker_1node_32cpu_frontier_1node_8gcd
     scp -r "$T" sicheng@riker.olcf.ornl.gov:/lustre/orion/lgt132/scratch/sicheng/
 
