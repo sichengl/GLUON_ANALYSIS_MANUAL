@@ -5,10 +5,12 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from gauge_checks_a09m310 import measure
+from setup_glu_coulomb_a09m310 import milc_path, preflight_milc
 
 
 DIMS = (3, 2, 4, 3)
@@ -75,6 +77,52 @@ def encode(u, kind, order):
               f"LINK_TRACE = {obs['link_trace']:.15f}", f"PLAQUETTE = {obs['plaq'][0]:.15f}"]
     header.extend(f"DIMENSION_{i} = {size}" for i, size in enumerate(DIMS, 1))
     return ("\n".join(header) + "\nEND_HEADER\n").encode("ascii") + data
+
+
+class MilcPreflight(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        name = milc_path("e", 204).name
+        self.target = base / "gauge_e" / name
+        self.link = base / "gauge" / name
+        self.target.parent.mkdir()
+        self.link.parent.mkdir()
+        self.link.symlink_to("../gauge_e/" + name)
+
+    def sparse_target(self, order="<", magic=20103, nt=96, layout=0, size=905969760):
+        # The login check reads only the header. No large gauge is required.
+        with self.target.open("wb") as f:
+            f.write(struct.pack(order + "5I64x3I", magic, 32, 32, 32, nt, layout, 0, 0))
+            f.truncate(size)
+
+    def test_orion_relative_link_and_regular_file(self):
+        for order in ("<", ">"):
+            self.sparse_target(order=order)
+            self.assertEqual(self.link.lstat().st_size, 42)
+            self.assertEqual(preflight_milc(self.link), 905969760)
+            self.assertEqual(preflight_milc(self.target), 905969760)
+
+    def test_missing_broken_and_denied(self):
+        with self.assertRaisesRegex(ValueError, "Missing MILC file"):
+            preflight_milc(self.target)
+        with self.assertRaisesRegex(ValueError, "Broken MILC symlink"):
+            preflight_milc(self.link)
+        with self.assertRaisesRegex(ValueError, "regular MILC"):
+            preflight_milc(self.link.parent)
+        self.sparse_target()
+        with patch.object(Path, "open", side_effect=PermissionError):
+            with self.assertRaisesRegex(ValueError, "Permission denied"):
+                preflight_milc(self.link)
+
+    def test_reject_bad_targets(self):
+        for params, reason in ((dict(magic=20104), "magic"), (dict(nt=64), "dimensions"),
+                               (dict(layout=1), "natural site order"), (dict(size=42), "truncated"),
+                               (dict(size=905969759), "905969759 bytes, expected 905969760")):
+            self.sparse_target(**params)
+            with self.assertRaisesRegex(ValueError, reason):
+                preflight_milc(self.link)
 
 
 class GaugeChecks(unittest.TestCase):

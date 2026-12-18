@@ -1,16 +1,17 @@
 """Run one GLU FACG job on Riker. Publish riker.json last, on success only."""
 import argparse
 import csv
+import hashlib
 import math
 import os
 from pathlib import Path
 import re
 import resource
+import socket
 import subprocess
 import sys
 from time import perf_counter
 
-from gauge_checks_a09m310 import measure
 from setup_glu_coulomb_a09m310 import (
     ALPHA, DIMS, ENSEMBLE, GLU_COMMIT, MAX_ITERS, PLAQ_TOL, PRODUCTION_CUT,
     TARGET, make_input, milc_path, write_json,
@@ -47,8 +48,30 @@ def check_su3(obs, limit):
         raise ValueError(f"SU(3) check failed on {obs['kind']} (limit {limit:g})")
 
 
-def run(binary, source, run_dir, stream, cfg, accuracy, threads, dims=DIMS):
+def cpu_binding(requested, cpu_root=Path("/sys/devices/system/cpu")):
+    """Inspect the Slurm step before importing NumPy or starting OpenMP."""
+    ids = sorted(os.sched_getaffinity(0))
+    numa = {}
+    physical = set()
+    for cpu in ids:
+        base = cpu_root / f"cpu{cpu}"
+        sibling_set = (base / "topology/thread_siblings_list").read_text().strip()
+        if sibling_set in physical:
+            continue
+        physical.add(sibling_set)
+        node = next(base.glob("node[0-9]*"), None)
+        name = node.name if node else "unknown"
+        numa[name] = numa.get(name, 0) + 1
+    if len(physical) != requested:
+        raise RuntimeError(f"CPU affinity mismatch: requested={requested}, physical={len(physical)}, mask={ids}")
+    print(f"CPU binding: host={socket.gethostname()} physical={len(physical)} numa={numa} mask={ids}", flush=True)
+    return dict(host=socket.gethostname(), logical_ids=ids, physical_cores=len(physical), numa=numa)
+
+
+def run(binary, source, run_dir, stream, cfg, accuracy, threads, dims=DIMS, *, binding=None):
     """The Slurm entry point fixes the dimensions and source. Tests supply a small fixture."""
+    from gauge_checks_a09m310 import measure
+
     start = perf_counter()
     binary, source, run_dir = [p.absolute() for p in (binary, source, run_dir)]
     fixed = run_dir / "fixed.nersc"
@@ -64,6 +87,9 @@ def run(binary, source, run_dir, stream, cfg, accuracy, threads, dims=DIMS):
     inp = run_dir / "coulomb.in"
     inp.write_text(make_input(binary, stream, cfg, accuracy, dims))
     env = dict(os.environ, OMP_NUM_THREADS=str(threads), OMP_DYNAMIC="FALSE", OMP_MAX_ACTIVE_LEVELS="1")
+    if binding is not None:
+        env.update(OMP_PLACES="cores", OMP_PROC_BIND="close", OMP_THREAD_LIMIT=str(threads),
+                   OMP_DISPLAY_AFFINITY="TRUE")
     log = run_dir / "glu.log"
     print(f"Running GLU FACG on {threads} threads. See {log}", flush=True)
     t0 = perf_counter()
@@ -99,6 +125,9 @@ def run(binary, source, run_dir, stream, cfg, accuracy, threads, dims=DIMS):
                   restarts=sum(row[3] for row in rows), plaq_delta_max=plaq_delta,
                   target_met=obs["theta_mean"] <= TARGET, fixing_s=fixing, elapsed_s=elapsed,
                   glu_peak_rss_kib=peak, with_checks_s=perf_counter()-start)
+    if binding is not None:
+        report.update(binding=binding, binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+                      input_sha256=hashlib.sha256(inp.read_bytes()).hexdigest())
     partial.rename(fixed)
     write_json(run_dir / "riker.json", report)
     print(f"RIKER PASS | {stream} cfg={cfg} FACG_s={fixing:.3f} GLU_with_IO_s={elapsed:.3f} "
@@ -113,6 +142,9 @@ if __name__ == "__main__":
     parser.add_argument("--stream", choices=("d", "e"), default="e")
     parser.add_argument("--cfg", type=int, default=204)
     parser.add_argument("--accuracy", type=int, choices=(12, 14), default=14)
+    parser.add_argument("--scaling-cores", type=int, choices=(16, 32, 64, 128))
     args = parser.parse_args()
-    run(Path("GLU"), milc_path(args.stream, args.cfg), Path.cwd(), args.stream, args.cfg,
-        args.accuracy, int(os.environ["OMP_NUM_THREADS"]))
+    binding = cpu_binding(args.scaling_cores) if args.scaling_cores else None
+    run(Path(__file__).resolve().with_name("GLU"), milc_path(args.stream, args.cfg), Path.cwd(),
+        args.stream, args.cfg, args.accuracy, args.scaling_cores or int(os.environ["OMP_NUM_THREADS"]),
+        binding=binding)

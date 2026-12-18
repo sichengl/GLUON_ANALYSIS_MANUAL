@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
+import struct
 import subprocess
 
 NAME = "glu_coulomb_a09m310_test_riker_1node_32cpu_frontier_1node_8gcd"
@@ -22,6 +24,47 @@ def milc_path(stream, cfg):
     if stream not in ("d", "e") or type(cfg) is not int or cfg not in range(204, 4999, 6):
         raise ValueError("Expected stream d/e and a gauge number 204, 210, ..., 4998 (not an array index)")
     return GAUGES / f"l3296f211b630m0074m037m440{stream}.{cfg}"
+
+
+def read_milc_header(f):
+    """Parse the 96-byte header in the login preflight and the full CPU check."""
+    raw = f.read(96)
+    if len(raw) != 96:
+        raise ValueError(f"truncated MILC header ({len(raw)} of 96 bytes)")
+    for order in ("<", ">"):
+        magic, x, y, z, t, layout, sum29, sum31 = struct.unpack(order + "5I64x3I", raw)
+        if magic == 20103:
+            if layout != 0:
+                raise ValueError(f"MILC data must use natural site order, got {layout}")
+            return (x, y, z, t), order, (sum29, sum31), {}
+    raise ValueError(f"expected single precision MILC magic 20103, got header {raw[:4].hex()}")
+
+
+def preflight_milc(path, dims=DIMS):
+    """Follow Orion gauge links and check the actual file without reading the payload."""
+    path = Path(path)
+    try:
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise ValueError(f"Not a regular MILC file: {path}")
+        with path.open("rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            try:
+                shape, _, _, _ = read_milc_header(f)
+            except ValueError as exc:
+                raise ValueError(f"{path}: {exc}") from exc
+    except FileNotFoundError as exc:
+        if path.is_symlink():
+            raise ValueError(f"Broken MILC symlink: {path} -> {os.readlink(path)}") from exc
+        raise ValueError(f"Missing MILC file: {path}") from exc
+    except PermissionError as exc:
+        raise ValueError(f"Permission denied reading MILC file: {path}") from exc
+    if shape != tuple(dims):
+        raise ValueError(f"MILC dimensions {shape}, expected {tuple(dims)}: {path}")
+    x, y, z, t = shape
+    expected = 96 + x*y*z*t*4*18*4
+    if size != expected:
+        raise ValueError(f"MILC size mismatch: {size} bytes, expected {expected}: {path}")
+    return size
 
 
 def make_input(binary, stream, cfg, accuracy, dims=DIMS):

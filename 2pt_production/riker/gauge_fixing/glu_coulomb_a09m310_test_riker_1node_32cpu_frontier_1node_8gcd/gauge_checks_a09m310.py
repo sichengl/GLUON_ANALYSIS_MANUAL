@@ -7,22 +7,10 @@ links, without reunitarizing, gauge fixing, Fourier preconditioning or HYP.
 import math
 import os
 from pathlib import Path
-import struct
 
 import numpy as np
 
-
-def _milc_header(f):
-    raw = f.read(96)
-    if len(raw) != 96:
-        raise ValueError("truncated MILC header")
-    for order in ("<", ">"):
-        magic, x, y, z, t, layout, sum29, sum31 = struct.unpack(order + "5I64x3I", raw)
-        if magic == 20103:
-            if layout != 0:
-                raise ValueError("MILC data must use natural site order")
-            return (x, y, z, t), order, (sum29, sum31), {}
-    raise ValueError("expected single precision MILC magic 20103")
+from setup_glu_coulomb_a09m310 import read_milc_header
 
 
 def _nersc_header(f):
@@ -100,7 +88,7 @@ def measure(path, kind, dims=(32, 32, 32, 96)):
     traces = np.zeros(4)
     unit_max = det_max = 0.0
     with Path(path).open("rb") as f:
-        shape, order, expected, observables = _milc_header(f) if milc else _nersc_header(f)
+        shape, order, expected, observables = read_milc_header(f) if milc else _nersc_header(f)
         if shape != tuple(dims) or min(shape) <= 0:
             raise ValueError(f"gauge dimensions {shape} do not match {dims}")
         x, y, z, nt = shape
