@@ -2,7 +2,7 @@
 import struct
 from itertools import combinations
 import numpy as np
-from setup_glu_simple import DIMS, THETA_TOL, PLAQ_TOL
+from setup_glu_simple import DIMS, THETA_TOL, PLAQ_TOL, label
 
 def require(ok, message):
     if not ok:
@@ -43,7 +43,7 @@ def links(path, cfg=None):
             h[key.strip()] = val.strip()
         offset = f.tell()
     require(h["DATATYPE"] == "4D_SU3_GAUGE_3x3" and int(h["SEQUENCE_NUMBER"]) == cfg
-            and h["ENSEMBLE_LABEL"] == f"milca09m310_32c96_e_{cfg}", "Wrong NERSC field")
+            and h["ENSEMBLE_LABEL"] == label(cfg), "Wrong NERSC field")
     require(tuple(int(h[f"DIMENSION_{i}"]) for i in range(1,5)) == DIMS
             and path.stat().st_size == offset + 576*np.prod(DIMS), "Wrong NERSC size")
     order = {"IEEE64BIG":">", "IEEE64LITTLE":"<"}[h["FLOATING_POINT"]]

@@ -15,7 +15,7 @@ def fix(n, template):
     raw, sums = links(src)
     before, _, _ = measure(raw, 1e-5)
     text = cfg.card(template, n)
-    final = cfg.ROOT / "fields" / f"cfg{n}"
+    final = cfg.ROOT / f"cfg{n}"
     new = not final.exists()
     folder = Path.cwd() / f"cfg{n}" if new else final
     inp, log, out = folder/"coulomb.in", folder/"glu.log", folder/"fixed.nersc"
@@ -27,6 +27,8 @@ def fix(n, template):
                            stdout=f, stderr=subprocess.STDOUT, timeout=600)
     else:
         saved = json.loads((final/"checks.json").read_text())
+        require((saved["ensemble"], saved["stream"], saved["cfg"]) == (cfg.ENSEMBLE, cfg.STREAM, n),
+                "Existing configuration belongs to another ensemble, stream or cfg")
         require(inp.read_text() == text and saved["milc"] == list(sums), "Existing input differs")
     current = src.stat()
     require((original.st_ino, original.st_mtime_ns) == (current.st_ino, current.st_mtime_ns), "MILC changed")
@@ -37,7 +39,8 @@ def fix(n, template):
             and all(0 <= float(v) <= 10**(-cfg.ACCURACY) for _,v in rows), "Slice convergence failed")
     result = compare(before, out, n)
     if new:
-        result.update(cfg=n, milc=sums, original_plaq=before.tolist(), job=os.environ["SLURM_JOB_ID"])
+        result.update(ensemble=cfg.ENSEMBLE, stream=cfg.STREAM, cfg=n, milc=sums,
+                      original_plaq=before.tolist(), job=os.environ["SLURM_JOB_ID"])
         (folder/"checks.json").write_text(json.dumps(result, allow_nan=False)+"\n")
         folder.rename(final)  # Publish the entire validated directory at once.
     else:
@@ -48,7 +51,8 @@ def main():
     if sys.argv[1:] == ["check"]:
         for n in cfg.CFGS:
             milc_header(cfg.original(n))
-        print(f"milca09m310_32c96 stream e: {len(cfg.CFGS)} headers OK, {cfg.FIRST}..{cfg.LAST} step 6")
+        print(f"{cfg.ENSEMBLE} stream {cfg.STREAM}: {len(cfg.CFGS)} headers OK, {cfg.FIRST}..{cfg.LAST} step 6")
+        print(f"First output: {cfg.ROOT}/cfg{cfg.FIRST}/fixed.nersc")
         return 0
     rank, workers = int(os.environ["SLURM_PROCID"]), int(os.environ["SLURM_NTASKS"])
     require(workers == 8 and int(os.environ["SLURM_CPUS_PER_TASK"]) == cfg.THREADS, "Need 8 x 16 cores")

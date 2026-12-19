@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -A lgt132
 #SBATCH -p batch
-#SBATCH -J glu_simple_e
+#SBATCH -J glu_simple
 #SBATCH -N 1
 #SBATCH --exclusive
 #SBATCH -n 8
@@ -19,21 +19,24 @@ unset PYTHONPATH PYTHONHOME
 py=$HOME/riker_pack_venv/bin/python
 md5sum --quiet -c md5sums.txt
 (cd "$HOME/software/GLU/riker/ready/bin" && test -x GLU && sha256sum -c GLU.sha256)
-root=$("$py" -B -c 'import setup_glu_simple as c; print(c.ROOT)')
+settings=$("$py" -B -c 'import setup_glu_simple as c; print(c.ENSEMBLE, c.STREAM, c.ROOT)')
+read -r ensemble GLU_STREAM root <<< "$settings"
+export GLU_STREAM
 if [[ $mode != run ]]; then
     "$py" -B glu_simple.py check
     [[ $mode == check ]] && exit 0
     mkdir -p "$root/logs"
-    echo "Riker | lgt132 | milca09m310_32c96 e $GLU_FIRST..$GLU_LAST step 6 | FACG 1e-14 | 1 node 8x16 CPU | 02:00:00 | $PWD/glu_simple.sh | $(date -u +%FT%TZ)"
-    exec sbatch --time=02:00:00 -o "$root/logs/%j.out" -e "$root/logs/%j.err" \
+    echo "Riker | lgt132 | $ensemble stream=$GLU_STREAM $GLU_FIRST..$GLU_LAST step 6 | FACG 1e-14 | 1 node 8x16 CPU | 02:00:00 | $PWD/glu_simple.sh | $(date -u +%FT%TZ)"
+    exec sbatch --time=02:00:00 --job-name="glu_simple_$GLU_STREAM" --export=ALL \
+        -o "$root/logs/%j.out" -e "$root/logs/%j.err" \
         glu_simple.sh run "$GLU_FIRST" "$GLU_LAST"
 fi
 run="$root/runs/${SLURM_JOB_ID:?}"
-mkdir -p "$root/fields" "$root/runs"
+mkdir -p "$root/runs"
 mkdir "$run"
 cp glu_simple.py setup_glu_simple.py compare_glu_simple.py "$run/"
 cd "$run"
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK OMP_PLACES=cores OMP_PROC_BIND=close OMP_DYNAMIC=FALSE
 srun --exact -N1 -n8 -c16 --distribution=block:block --cpu-bind=verbose,cores \
      --kill-on-bad-exit=0 --wait=0 --input=none "$py" -B -u glu_simple.py
-echo "BATCH PASS | e $GLU_FIRST..$GLU_LAST step 6 | $root/fields | $(date -u +%FT%TZ)"
+echo "BATCH PASS | $ensemble stream=$GLU_STREAM $GLU_FIRST..$GLU_LAST step 6 | $root | $(date -u +%FT%TZ)"
