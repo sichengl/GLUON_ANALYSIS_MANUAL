@@ -41,3 +41,6 @@ local_analysis/final_analysis/gluon_GFF/*
 !local_analysis/final_analysis/gluon_GFF/*.ipynb
 
 2PT_simple/
+
+# Local agent instructions
+/AGENTS.md
