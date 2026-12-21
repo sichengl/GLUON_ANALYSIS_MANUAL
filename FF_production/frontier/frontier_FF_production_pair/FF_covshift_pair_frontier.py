@@ -1,7 +1,9 @@
-#Gluon operator F_munu(x) W F_rhosigma(x - w) for the pair-layout 2pt: a09m310 streame on fermilab. Every q of the 2pt pairs (133 q, one list)
-#is Fourier transformed with exp(+i 2pi/Ls q.x), q in labels as seen from the boost direction. Usage:
-#    python3 FF_covshift_pair_a09m310_streame_fermilab.py --config '{"cfg_n": 204, "num_cfg": 1}' --smear hyp --boost_direction z      (--smear hyp or flow; --boost_direction x, y or z)
-#Job script: FF_covshift_pair_a09m310_streame_fermilab.sh. The comments of the earlier versions of this file are in README.txt.
+#Gluon operator F_munu(x) W F_rhosigma(x - w) for the pair-layout 2pt, for every ensemble and stream of the setup file, on Frontier. Every q of the
+#2pt pairs (133 q, one list) is Fourier transformed with exp(+i 2pi/Ls q.x), q in labels as seen from the boost direction. Usage:
+#    python3 -m mpi4py FF_covshift_pair_frontier.py --ensemble a09m310 --stream e --smear hyp --boost_direction z --icfg 0 --n 1
+#Job script: FF_covshift_pair_frontier.sh. Ensembles, streams, MPI grids, folders and file names: setup_FF_pair_frontier.py.
+#The gauge input is the Coulomb-gauge-fixed MILC file of gauge_<stream>_coulomb. The operator is gauge invariant: the raw file gives the same
+#numbers up to the single precision rounding of the files.
 #
 #--smear hyp : 16 levels, level i = i HYP steps (0.75, 0.6, 0.3, all four directions); Wilson-line lengths 0..15   (the hyp file)
 #--smear flow: 41 levels, level i = i x 10 Wilson-flow steps of 0.01, so flow time 0.1 i; Wilson-line lengths 0..9 (the flow file)
@@ -36,29 +38,38 @@ from pyquda_utils.core import X, Y, Z, T
 import cupy as cp
 from opt_einsum import contract
 from pyquda_utils.core import LatticeGauge
-from pyquda_comm import getMPIRank
 import h5py
 import numpy as np
-import json
 import argparse
 import os
+import sys, traceback
+from mpi4py import MPI
 from cupy.cuda.runtime import deviceSynchronize
 from time import perf_counter
+from setup_FF_pair_frontier import ensembles, cfg_list, fixed_file, FF_folder, FF_file, quda_resource_path
+
+#STOP ON ERROR: an uncaught error on any rank prints its traceback and kills all ranks of this run at once, so the run ends as failed instead of
+#hanging until walltime (as in the 2pt production)
+def abort_on_error(exc_type, exc_value, exc_tb):
+    traceback.print_exception(exc_type, exc_value, exc_tb)
+    sys.stderr.flush()
+    MPI.COMM_WORLD.Abort(1)
+sys.excepthook = abort_on_error
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--config", type=str, required=True)                              # '{"cfg_n": 204, "num_cfg": 1}', as before
+parser.add_argument("--ensemble", type=str, required=True, choices=list(ensembles))   # a09m310, a06m310 or a04m310
+parser.add_argument("--stream", type=str, required=True)                              # a stream of the ensemble in the setup file
+parser.add_argument("--icfg", type=int, required=True)                                # starting position in cfg_list(ensemble, stream)
+parser.add_argument("--n", type=int, required=True)                                   # number of cfgs of this run
 parser.add_argument("--smear", type=str, required=True, choices=["hyp", "flow"])      # HYP smearing or Wilson flow
 parser.add_argument("--boost_direction", type=str, required=True, choices=["x", "y", "z"])  # lattice axis of the Wilson line
 args = parser.parse_args()
 boost_direction = args.boost_direction
-
-
-#======== paths (Fermilab) ========
-resource_path = "/lustre2/gluonp0/sliu1/.cache/quda_FF"                                                  # QUDA tuning cache of the one-GPU FF runs (the 2pt runs have their own)
-gauge_prefix = "/lustre2/gluonp0/sliu1/MILC/l3296f211b630m0074m037m440e/l3296f211b630m0074m037m440e"             # streame
-out_dir = f"/lustre2/gluonp0/sliu1/FF_production/FF_data/a09m310_streame_pair_direction_{boost_direction}"      # the q list of the pair-layout 2pt; ensemble, stream and direction in the folder and file names
-os.makedirs(resource_path, exist_ok=True)
-os.makedirs(out_dir, exist_ok=True)
+ensemble = args.ensemble
+stream = args.stream
+info = ensembles[ensemble]
+if stream not in info["streams"]:
+    parser.error(f"{ensemble} has the streams {list(info['streams'])}, not {stream}")
 
 
 if boost_direction == "z":
@@ -72,11 +83,27 @@ if boost_direction == "y":
 
 
 #======== run parameters ========
-core.init([1, 1, 1, 1], resource_path=resource_path)
-parameters = json.loads(args.config)
-start_cfg = parameters["cfg_n"]
-num_cfg = parameters.get("num_cfg", 1)                          # configurations per process; default 1 = old behaviour
-measurement_list = [start_cfg + 6 * i for i in range(num_cfg)]
+core.init(info["grid_size"], resource_path=quda_resource_path(ensemble))
+latt_info = core.LatticeInfo([info["GLs"], info["GLs"], info["GLs"], info["GLt"]])
+rank = latt_info.mpi_rank
+comm = latt_info.mpi_comm
+assert latt_info.size[3] % 2 == 0, "the local time extent must be even: the even-odd index below uses the local t"
+
+#the cfgs of this run: positions icfg .. icfg + n - 1 of the stream, without those already done and those whose gauge is not fixed yet
+#rank 0 looks at the disk, so that every rank has the same list
+measurement_list = None
+if rank == 0:
+    os.makedirs(FF_folder(ensemble, stream, boost_direction), exist_ok=True)
+    measurement_list = []
+    for cfg in cfg_list(ensemble, stream)[args.icfg:args.icfg + args.n]:
+        if os.path.exists(FF_file(ensemble, stream, args.smear, boost_direction, cfg)):
+            print(f"SKIP CFG #{cfg}: its FF file exists", flush=True)
+        elif not os.path.exists(fixed_file(ensemble, stream, cfg)):
+            print(f"SKIP CFG #{cfg}: no gauge-fixed file {fixed_file(ensemble, stream, cfg)}", flush=True)
+        else:
+            measurement_list.append(cfg)
+measurement_list = comm.bcast(measurement_list, root=0)
+core.getLogger().info(f"{ensemble} stream {stream}, {args.smear}, direction {boost_direction}, icfg {args.icfg}, n {args.n}: cfgs {measurement_list}")
 src_list = list(range(0,6))
 sink_list = list(range(0,6))
 
@@ -108,18 +135,20 @@ if boost_direction == "x":
 if boost_direction == "y":
     fourier_qlist = [[b, c, a] for a, b, c in fourier_qlist]
 
-for i_cfg,cfg in enumerate(measurement_list):
-    gauge = io.readMILCGauge(f"{gauge_prefix}.{cfg}")
-    if i_cfg == 0:
-        latt_info=gauge.latt_info
-        #the phases of every q and the container
-        q_phase = phase.MomentumPhase(latt_info).getPhases(fourier_qlist)      # (q, eo, t, z, y, x/2)
-        corr = cp.zeros((len(measurement_list),len(src_list),len(sink_list),len(smear_list), len(wilson_line_list),len(qlist),latt_info.Lt), "<c16")
-        site = ["eo", "t", "z", "y", "x"]      # index names of a lattice site: even-odd half, local t, z, y, x (x halved)
-        #used only for boost_direction x: the sites whose x - 1 neighbour is stored one place lower along the last (halved x) index
-        Lx, Ly, Lz, Lt = latt_info.size
-        parity, t, z, y = cp.indices((2, Lt, Lz, Ly))
-        x_lower = ((parity + t + z + y) % 2 == 0).reshape(2, Lt, Lz, Ly, 1, 1, 1)
+#the phases of every q and the container of one cfg
+q_phase = phase.MomentumPhase(latt_info).getPhases(fourier_qlist)      # (q, eo, t, z, y, x/2)
+corr = cp.zeros((1,len(src_list),len(sink_list),len(smear_list), len(wilson_line_list),len(qlist),latt_info.Lt), "<c16")
+site = ["eo", "t", "z", "y", "x"]      # index names of a lattice site: even-odd half, local t, z, y, x (x halved)
+#used only for boost_direction x: the sites whose x - 1 neighbour is stored one place lower along the last (halved x) index
+Lx, Ly, Lz, Lt = latt_info.size
+parity, t, z, y = cp.indices((2, Lt, Lz, Ly))
+x_lower = ((parity + t + z + y) % 2 == 0).reshape(2, Lt, Lz, Ly, 1, 1, 1)
+
+for cfg in measurement_list:
+    time_cfg = perf_counter()
+    gauge_file = fixed_file(ensemble, stream, cfg)
+    gauge = io.readMILCGauge(gauge_file, checksum=True, reunitarize_sigma=1e-6)
+    corr[:] = 0
     for i_smear, smear in enumerate(smear_list):
 
         s = perf_counter()
@@ -173,7 +202,7 @@ for i_cfg,cfg in enumerate(measurement_list):
             (Fij_trace_norm2 + Fi4_trace_norm2) / (Fij_norm2 + Fi4_norm2 + 1e-300)
         ).get().item()
         core.getLogger().info(
-            f"TRACE IMPACT #{cfg} {args.smear} level {smear}: "
+            f"TRACE IMPACT (rank 0) #{cfg} {args.smear} level {smear}: "
             f"Fij={trace_ratio_Fij:.6e}, Fi4={trace_ratio_Fi4:.6e}, all={trace_ratio_all:.6e}"
         )
 
@@ -224,7 +253,7 @@ for i_cfg,cfg in enumerate(measurement_list):
                 for i_sink, sink in enumerate(sink_list):
 
                     #sum over the sites of exp(+i q.x) Tr[F_src(x) F_sink shifted along the Wilson line], for every q and t
-                    corr[i_cfg,i_src,i_sink,i_smear,i_W] += contract(q_phase,             ["q"] + site,
+                    corr[0,i_src,i_sink,i_smear,i_W] += contract(q_phase,             ["q"] + site,
                                                                      Fmunu[i_src],        site + ["color_a", "color_b"],
                                                                      Fmunu_shift[i_sink], site + ["color_b", "color_a"],
                                                                      ["q", "t"])
@@ -237,11 +266,9 @@ for i_cfg,cfg in enumerate(measurement_list):
 
     deviceSynchronize()
     corr_imag_ratio = cp.sqrt(cp.vdot(corr.imag.ravel(), corr.imag.ravel()).real / (cp.vdot(corr.real.ravel(), corr.real.ravel()).real + 1e-300)).get().item()
-    core.getLogger().info(f"LOCAL FF IMAG IMPACT #{cfg}: {corr_imag_ratio:.6e}")
+    core.getLogger().info(f"LOCAL FF IMAG IMPACT (rank 0) #{cfg}: {corr_imag_ratio:.6e}")
 
     corr_tmp = core.gatherLattice(corr.get(), [6, -1, -1, -1])
-
-    rank = getMPIRank()
 
     if rank == 0:
 
@@ -250,13 +277,11 @@ for i_cfg,cfg in enumerate(measurement_list):
         ratio_qnz = np.linalg.norm(corr_tmp[..., 1:, :].imag) / (np.linalg.norm(corr_tmp[..., 1:, :].real) + 1e-300)
         print(f"GLOBAL FF IMAG IMPACT cfg{cfg}: all={ratio_all:.6e}, q0={ratio_q0:.6e}, q_nonzero={ratio_qnz:.6e}")
 
-        #the ensemble, the stream, the smearing and the direction are in the file name
-        filename = (f"{out_dir}/"
-                f"FF_a09m310_streame_opp_pair_{args.smear}{smear_list[0]}-{smear_list[-1]}"
-                f"_w{wilson_line_list[0]}-{wilson_line_list[-1]}_direction_{boost_direction}_cfg{cfg}.h5")
+        #the ensemble, the stream, the smearing and the direction are in the file name. Written as .tmp and renamed when complete
+        filename = FF_file(ensemble, stream, args.smear, boost_direction, cfg)
 
-        with h5py.File(filename, 'w') as f:
-            corr_data = f.create_dataset('corr', data=corr_tmp[i_cfg:i_cfg+1])
+        with h5py.File(f"{filename}.tmp", 'w') as f:
+            corr_data = f.create_dataset('corr', data=corr_tmp)
             f.create_dataset('qlist', data=np.asarray(qlist, dtype=np.int64))
             f.create_dataset('smear_indices', data=np.asarray(smear_list, dtype=np.int64))
             f.create_dataset('wilson_line_list', data=np.asarray(wilson_line_list, dtype=np.int64))
@@ -274,6 +299,9 @@ for i_cfg,cfg in enumerate(measurement_list):
                 if args.smear == "flow":
                     data.attrs['number_of_steps_each_cycle'] = flow_steps
                     data.attrs['size_of_each_step'] = flow_eps
+            f.attrs['ensemble'] = ensemble
+            f.attrs['stream'] = stream
+            f.attrs['gauge_file'] = gauge_file
             f.attrs['smear'] = args.smear
             f.attrs['boost_direction'] = boost_direction
             f.attrs['boost_direction_note'] = boost_direction_note
@@ -282,3 +310,8 @@ for i_cfg,cfg in enumerate(measurement_list):
             f.attrs['momentum_transfer'] = ('with the pair-layout 2pt of the same q and boost direction (source weight exp(-i 2pi/Ls q.x_src)) '
                                             'the 3pt has P_f = P_i + q')
             f.attrs['bilocal_direction'] = f'negative {boost_direction} of the lattice (z of the labels); endpoints x and x-z before centering phase'
+        os.replace(f"{filename}.tmp", filename)
+        print(f"SAVED {filename}", flush=True)
+    comm.Barrier()
+    core.getLogger().info(f"DONE CFG #{cfg}: {perf_counter() - time_cfg:.1f} secs")
+core.getLogger().info("ALL CFGS OF THIS RUN DONE")
