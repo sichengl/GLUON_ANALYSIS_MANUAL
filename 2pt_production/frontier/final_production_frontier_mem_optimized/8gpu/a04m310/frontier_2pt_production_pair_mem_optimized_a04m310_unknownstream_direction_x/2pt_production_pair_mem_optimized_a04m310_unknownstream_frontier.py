@@ -110,7 +110,6 @@ parity_m = (gamma.gamma(0) - gamma.gamma(8)) / 2                      # (1 - g4)
 eps_color = make_eps()
 site = ["eo", "t", "z", "y", "x"]      # index names of a lattice site in the contractions: even-odd half, local t, z, y, x (x halved); a propagator is (site, snk_spin, src_spin, snk_color, src_color)
 corr_dic = delta_params.make_containers_one_tsrc(latt_info)
-fb_dic = delta_params.make_containers_one_tsrc_fb() if latt_info.mpi_rank == 0 else None
 #MEMORY: the momentum grid. The sink phase exp(-2pi i p.(x - x_src)/L) of a momentum p = (px, py, pz) is phase_x[px] phase_y[py] phase_z[pz],
 #so the Fourier sums run over the values that each lattice axis takes in pf_plain_lattice (mom_values) and give every point (px, py, pz)
 #of that grid; every momentum of pf_plain_list is one grid point (the production pairs: 5 x 5 values across the boost x 11 along it = the 275 momenta)
@@ -363,11 +362,9 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                                 for i_gamma_source, gamma_source in enumerate(gamma_list):
 
                                     gamma_source_bar = G4 @ gamma_source.conj().T @ G4
-                                    #DIRECTION: the proton source diquark C Gamma_source. C Gamma = -Gamma_bar C for G5, G5G4, G3G5 and G1G5, but C G2G5 = +Gamma_bar C
-                                    #(C = g2 g4 contains g2), so G2G5 gets a minus sign to follow the same convention
-                                    CG_source = charge @ gamma_source
-                                    if boost_direction == "y" and gamma_names[i_gamma_source] == "G2G5":
-                                        CG_source = -CG_source
+                                    #the proton source diquark, -Gamma_bar_source C: equal to C Gamma_source for G5, G5G4, G3G5 and G1G5, and the same rule for G2G5 (y),
+                                    #for which C G2G5 = +Gamma_bar C (C = g2 g4 contains g2). One line for every direction (2026-12-21; output bitwise unchanged)
+                                    CG_source = -gamma_source_bar @ charge
 
                                     #MEMORY: the source gamma on every point of the momentum grid first (no copy of the open spins for every pair);
                                     #then every case takes the grid point of the p_f of each pair, times the source weight of its q
@@ -411,10 +408,9 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                     corr_slab[..., delta_params.GLt - t0:] *= -1                                  # antiperiodic sign for the times that wrapped around
                 #FORWARD AND BACKWARD: pt2_forward[..., tsep] = C(t_src + tsep), pt2_backward[..., tsep] = C(t_src - tsep), tsep = 0 .. tsep_max-1
                 for pt2, t_index in delta_params.fb_index.items():
-                    fb_dic[pt2][key][...] = corr_slab[..., t_index]
                     part = part_name(cfg_dir, case, particle, cfg, t_idx, pt2)
                     with open(f"{part}.tmp", "wb") as f:
-                        np.save(f, fb_dic[pt2][key])
+                        np.save(f, corr_slab[..., t_index])     # (..., pair, tsep): saved straight from corr_slab, no fb_dic copy (2026-12-21; the same file bytes)
                         f.flush(); os.fsync(f.fileno())                 # wait until the part is really on disk: if the storage fails, an OSError here, never a damaged part under its final name
                     os.replace(f"{part}.tmp", part)
             del corr_slab
@@ -479,7 +475,7 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                                                      "The time reflection holds for the projected correlators, not for M: C_backward(tsep) = s_a s_b C_forward(tsep) "
                                                      "for tsep >= 1: " + time_reflection_note)
                         f.attrs["propagator"] = "prop2 (boost +k) for all three quark lines; source smearing = smear_list[smear_source], sink smearing = smear_list[smear_sink]"
-                    shape = fb_dic["pt2_forward"][key].shape[:-2] + (len(t_src[i_cfg]), delta_params.tsep_max)      # (..., t_src, tsep): one pair
+                    shape = corr_dic[key].shape[:-2] + (len(t_src[i_cfg]), delta_params.tsep_max)      # (..., t_src, tsep): one pair (corr_dic[key] is (..., pair, Lt_local))
                     for name in pair_names:
                         for pt2 in delta_params.fb_index:
                             f.create_dataset(f"{name}/{pt2}", shape=shape, dtype="<c16")

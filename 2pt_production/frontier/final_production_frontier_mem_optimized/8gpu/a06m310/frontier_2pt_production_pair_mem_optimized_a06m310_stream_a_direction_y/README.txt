@@ -20,6 +20,10 @@ THE CODE
               3. SPEED: the second Wick term of the proton is the first term with src_spin_1 and src_spin_3 exchanged (rename the summed
                  colors src_color_1 <-> src_color_3: epsilon changes sign), so proton_site = first + first.swapaxes(5, 8): one site-local
                  contraction less, the same memory (the swap result replaces the second contraction's output).
+              4. (2026-12-21, user) the proton source diquark is written CG_source = -gamma_source_bar @ charge for every gamma. It equals
+                 C Gamma_source for G5, G5G4, G3G5 and G1G5 and the former y line -C G2G5 for G2G5 (C = g2 g4 contains g2), so the
+                 special case for direction y is gone. The matrices have entries 0, +-1, +-i: the output is bitwise unchanged.
+                 Main before this change: md5 0220849f (this version of the z mains, with the setup import changed, is what the GPU tests Delta 25542918-20 and Frontier 6211639 run).
     unchanged physics, solver, sources, smearings, gammas, tsep, MPI and job layout, output folder, file names and file contents (to rounding)
 
 GPU MEMORY THAT DEPENDS ON THE MOMENTA (frontier, 8 GPUs, 18 local time slices = 1.99 M sites per GPU, nt_chunk 4, 275 momenta, 2894 pairs)
@@ -48,13 +52,16 @@ CHECKED WITHOUT A GPU (2026-12-21)
       11576 correlator datasets per run agree to at most 3.0e-15 of the largest value of their file (rounding: sums in another order);
       no dataset is all zero. The Delta a06 run includes the host parking and the cache switch (driver calls stubbed).
 
+    Change 4 (2026-12-21): CPU mock, main before vs after the change, Delta a09 e on x, y and z, Delta a06 on y, Frontier a04 on y:
+    the 14 files and all 11576 correlator datasets bitwise identical in each.
+
 NOT CHECKED
     anything on a GPU: the GPU memory (the numbers above are array sizes, not a measured peak), the time per source (the contraction does
     far fewer operations: the Fourier sums about 275/5 = 55 times fewer, the source gamma 10.5 times fewer, one proton Wick
     contraction less; not timed), the cupy einsum speed of the per-axis sums.
 
 FILES (md5, first 8 characters)
-    0220849f  2pt_production_pair_mem_optimized_a06m310_streama_frontier.py
+    5bdebdd2  2pt_production_pair_mem_optimized_a06m310_streama_frontier.py
     b642e6f2  2pt_production_pair_mem_optimized_a06m310_streama_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
     525c48de  setup_2pt_production_pair_a06m310_streama_frontier.py
