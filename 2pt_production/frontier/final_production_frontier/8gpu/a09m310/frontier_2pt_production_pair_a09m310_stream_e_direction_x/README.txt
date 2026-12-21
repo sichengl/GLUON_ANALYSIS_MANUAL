@@ -15,8 +15,11 @@ THE CODE
     unchanged physics, solver, sources, smearings, gammas, tsep, MPI and job layout of the base
 
 PAIRS PER CASE (the same in every ensemble, stream and direction; labels as seen from the boost direction)
-    forward 7, sym_0xi 140, sym_non0xi 198, asy_0xi 336, asy_non0xi 1378, Equal_energy_perp_q 560, plain 275: 2894 in all
-    chosen for a09m310 (-t < 4 GeV^2 at a = 0.088 fm, |p_x|, |p_y| <= 2 for p_f and p_i); the 16 sym_non0xi pairs with q_T^2 = 20 are at pz = 6 only.
+    forward 7, sym_0xi 56, sym_non0xi 126, asy_0xi 336, asy_non0xi 1378, Equal_energy_perp_q 392, plain 275: 2570 in all
+    pion -t <= 3 GeV^2 with |p_x|, |p_y| <= 2 for p_f and p_i: the list of GPD_kinematics.pdf (user, 2026-12-21), the same in every
+    ensemble. 2026-12-21 (user): cut from the 2894 pairs of 2026-12-18 (chosen for a09m310 -t < 4 GeV^2 at a = 0.088 fm): removed
+    sym_0xi q_T^2 = 16, 20 (84), sym_non0xi q_T^2 = 16 and the pz = 6 q_T^2 = 20 rows (72), Equal_energy_perp_q q_T^2 = 16, 18 (168),
+    all at pion -t 3.15-4.25 GeV^2; the 275 momenta of pf_plain_list are unchanged. Setup before the cut: md5 aaef069b.
     asy_0xi and asy_non0xi hold both p_i = (0,0,pz) and the swapped p_f = (0,0,pz); a pair is saved once per case.
 
 OUTPUT
@@ -24,7 +27,7 @@ OUTPUT
     files   <particle>_<smear_tag>_direction_x_GEVP_sepq_pair_<case>_phyp_fb_tsep20_cfg<cfg>.h5, one per case and particle (14 per cfg)
     inside  one group per pair, pf_<x>_<y>_<z>_pi_<x>_<y>_<z>, with pt2_forward and pt2_backward of shape (smear_sink, smear_source, gamma_sink,
             gamma_source, [dirac_sink, dirac_source,] t_src, tsep); pf_list and pi_list give the pairs in order; the notes are file attributes
-    size    about 27.2 GB per cfg (24 t_src x tsep 20, pion + proton); the base wrote about 5.9 GB per cfg (624 entries)
+    size    about 24.2 GB per cfg (2570 pairs; 27.2 GB with the 2894 pairs before 2026-12-21) (24 t_src x tsep 20, pion + proton); the base wrote about 5.9 GB per cfg (624 entries)
 
 RUN (from this folder)
     mkdir -p logs && BOOST_DIRECTION=x ICFG_START=0 sbatch --time=12:00:00 -N <cfgs> 2pt_production_pair_a09m310_streame_frontier.sh      (a second job with --dependency=afterany:<first job id> finishes the cfgs)
@@ -50,7 +53,7 @@ FILES (md5, first 8 characters)
     ffd57b7d  2pt_production_pair_a09m310_streame_frontier.py
     2c313e79  2pt_production_pair_a09m310_streame_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
-    aaef069b  setup_2pt_production_pair_a09m310_streame_frontier.py
+    2afddaf7  setup_2pt_production_pair_a09m310_streame_frontier.py
 
 HISTORY: the comments of the earlier versions, moved out of the code on 2026-12-18. The line markers PRODUCTION 2026-12-08, NODE TEST,
 SOLVER TEST, CACHE TEST, LEVEL TEST, NU_POST, NOCHECK, SOURCES 2026-12-08, Equal_energy_perp_q (2026-12-08) and DELTA PRODUCTION were removed
