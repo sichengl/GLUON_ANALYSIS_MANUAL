@@ -7,7 +7,7 @@
 #SBATCH -o ./logs/FF_pair_flux_%j.out
 #SBATCH -e ./logs/FF_pair_flux_%j.err
 
-# Gluon operator with the q list of the pair-layout 2pt (173 q): a09m310 streame on frontier, any boost direction. Runs FF_covshift_pair_a09m310_streame_frontier.py.
+# Gluon operator with the q list of the pair-layout 2pt (133 q): a09m310 streame on frontier, any boost direction. Runs FF_covshift_pair_a09m310_streame_frontier.py.
 # Submit from this folder:  mkdir -p logs && BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 FF_covshift_pair_a09m310_streame_frontier.sh      (first test: NCFG=1 FIRST_RUN=0 LAST_RUN=0 ... sbatch --time=02:00:00 -N 1 ...)
 # SMEAR hyp or flow and BOOST_DIRECTION x, y or z are both required; the direction is in the output folder and file names.
 # README.txt: output size, what is checked, and the comments of the earlier versions of this script (cfgs per task, times, history).

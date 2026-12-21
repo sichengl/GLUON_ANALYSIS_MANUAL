@@ -12,7 +12,7 @@
 #SBATCH -e packFF_pair_%j.out
 # Packs the gluon operator of the pair q list with packFF_pair_a09m310_streame_delta.py. Submit from this folder:
 #     sbatch --time=02:00:00 --export=ALL,SMEAR=hyp,BOOST_DIRECTION=z packFF_pair_a09m310_streame_delta.sh                     (the five q of the earlier packs)
-#     sbatch --time=02:00:00 --export=ALL,SMEAR=hyp,BOOST_DIRECTION=z packFF_pair_a09m310_streame_delta.sh --q 0,0,0 4,2,2      (any q of the files)
+#     sbatch --time=02:00:00 --export=ALL,SMEAR=hyp,BOOST_DIRECTION=z packFF_pair_a09m310_streame_delta.sh --q 0,0,0 2,2,2      (any q of the files)
 # The comments of the earlier version of this script are in README.txt.
 source ~/env_pyquda.sh
 [ "$BOOST_DIRECTION" = x ] || [ "$BOOST_DIRECTION" = y ] || [ "$BOOST_DIRECTION" = z ] || { echo "set BOOST_DIRECTION (x, y or z) and SMEAR (hyp or flow), e.g. BOOST_DIRECTION=z SMEAR=hyp sbatch $0"; exit 1; }

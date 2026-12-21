@@ -1,4 +1,4 @@
-#Gluon operator F_munu(x) W F_rhosigma(x - w) for the pair-layout 2pt: a09m310 streame on fermilab. Every q of the 2pt pairs (173 q, one list)
+#Gluon operator F_munu(x) W F_rhosigma(x - w) for the pair-layout 2pt: a09m310 streame on fermilab. Every q of the 2pt pairs (133 q, one list)
 #is Fourier transformed with exp(+i 2pi/Ls q.x), q in labels as seen from the boost direction. Usage:
 #    python3 FF_covshift_pair_a09m310_streame_fermilab.py --config '{"cfg_n": 204, "num_cfg": 1}' --smear hyp --boost_direction z      (--smear hyp or flow; --boost_direction x, y or z)
 #Job script: FF_covshift_pair_a09m310_streame_fermilab.sh. The comments of the earlier versions of this file are in README.txt.
@@ -91,17 +91,14 @@ if args.smear == "flow":
     wilson_line_list = list(range(0,10))
 
 q_phase_sign = 1
-#every q = p_f - p_i of the pair-layout 2pt (173 q), in units of 2pi/L, labels as seen from the boost direction; q = 0 first
+#every q = p_f - p_i of the pair-layout 2pt (133 q; pion -t <= 3 GeV^2), in units of 2pi/L, labels as seen from the boost direction; q = 0 first
 qlist = []
 for qz in [0, 1, -1, 2, -2]:                    # |qx|, |qy| <= 2 at qz = 0, +-1, +-2: asy and swapped asy, sym and equal energy with small q_T
     for qx in [0, 1, -1, 2, -2]:
         for qy in [0, 1, -1, 2, -2]:
             qlist.append([qx, qy, qz])
-for qx, qy in [(4, 0), (-4, 0), (0, 4), (0, -4), (4, 2), (4, -2), (-4, 2), (-4, -2), (2, 4), (2, -4), (-2, 4), (-2, -4)]:
-    for qz in [0, 2, -2]:                       # sym with q_T^2 = 16 and 20, equal energy with q_T^2 = 16
-        qlist.append([qx, qy, qz])
-for qx, qy in [(3, 1), (3, -1), (-3, 1), (-3, -1), (1, 3), (1, -3), (-1, 3), (-1, -3), (3, 3), (3, -3), (-3, 3), (-3, -3)]:
-    qlist.append([qx, qy, 0])                   # equal energy with q_T^2 = 10 and 18
+for qx, qy in [(3, 1), (3, -1), (-3, 1), (-3, -1), (1, 3), (1, -3), (-1, 3), (-1, -3)]:
+    qlist.append([qx, qy, 0])                   # equal energy with q_T^2 = 10
 fourier_qlist = []
 for q in qlist:
     fourier_qlist.append([q_phase_sign * q[0], q_phase_sign * q[1], q_phase_sign * q[2]])

@@ -2,7 +2,7 @@ frontier_FF_production_pair_a09m310_stream_e (written 2026-12-18): the gluon ope
 any boost direction (BOOST_DIRECTION at submission; the direction is in the output folder and file names).
 
 THE CODE
-    FF        FF_covshift_pair_a09m310_streame_frontier.py: the FF production code of FF_production/frontier/a09m310/frontier_FF_production_a09m310_stream_e_direction_x with ONE q list of all 173 q = p_f - p_i of
+    FF        FF_covshift_pair_a09m310_streame_frontier.py: the FF production code of FF_production/frontier/a09m310/frontier_FF_production_a09m310_stream_e_direction_x with ONE q list of all 133 q = p_f - p_i of
               the pair-layout 2pt (labels as seen from the boost direction, q = 0 first), one phase array and one container (corr) instead
               of the symmetric and asymmetric lists, the contraction with named indices, and 'pair' in the output names. The calculation at
               every smearing level and Wilson line is the base's.
@@ -11,20 +11,23 @@ THE CODE
               the packed files have the layout and names of the earlier FF packs
     base      FF_production/frontier/a09m310/frontier_FF_production_a09m310_stream_e_direction_x (main 669a3970, job 5d8c4384, packer 3166bbe0)
 
-THE q LIST (173, units of 2pi/L)
-    |qx|, |qy| <= 2 at qz = 0, +-1, +-2 (125 q); (+-4,0), (0,+-4), (+-4,+-2), (+-2,+-4) at qz = 0, +-2 (36); (+-3,+-1), (+-1,+-3), (+-3,+-3) at qz = 0 (12).
+THE q LIST (133, units of 2pi/L)
+    |qx|, |qy| <= 2 at qz = 0, +-1, +-2 (125 q); (+-3,+-1), (+-1,+-3) at qz = 0 (8).
     The same set as the q of all pairs of the 2pt pair setups (checked); closed under q -> -q; it holds the 31 q of the earlier FF files.
+    2026-12-21 (user): cut from 173 to 133 q with the 2pt pair list (pion -t <= 3 GeV^2, GPD_kinematics.pdf): removed (+-4,0), (0,+-4),
+    (+-4,+-2), (+-2,+-4) at qz = 0, +-2 (36) and (+-3,+-3) at qz = 0 (4), the q of the removed 2pt pairs only. The first 125 q keep their
+    order and index. Before the cut: FF main md5 d86fa58e.
 
 OUTPUT
     folder  /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/FF_production/FF_data/a09m310_streame_pair_direction_{boost_direction}
     files   FF_a09m310_streame_opp_pair_<hyp0-15_w0-15 | flow0-40_w0-9>_direction_<d>_cfg<cfg>.h5: corr (cfg, munu, rhosig, level, w, q, t) and qlist
-    size    about 2.45 GB per cfg for hyp and 3.92 GB for flow (5.4 times the earlier 0.45 and 0.73 GB): 2.0 TB and 3.1 TB for 800 cfgs of one direction
+    size    about 1.88 GB per cfg for hyp and 3.01 GB for flow (133 q; 2.45 and 3.92 GB with the 173 q before 2026-12-21): 1.5 TB and 2.4 TB for 800 cfgs of one direction
     packs   /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/FF_production/a09m310_FF_pair_byq_streame_direction_{boost_direction}: FF_a09m310_streame_<smear>0-<n>_w0-<n>_direction_<d>_q<qx>_<qy>_<qz>_ncfg<n>.h5
 
 RUN (from this folder)
     mkdir -p logs && BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 FF_covshift_pair_a09m310_streame_frontier.sh      (Flux, one cfg block per GCD)
     first test: NCFG=1 FIRST_RUN=0 LAST_RUN=0 BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 -N 1 FF_covshift_pair_a09m310_streame_frontier.sh
-    pack (on Riker): mkdir -p logs && BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_a09m310_streame_riker.sh --q 0,0,0 4,2,2
+    pack (on Riker): mkdir -p logs && BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_a09m310_streame_riker.sh --q 0,0,0 2,2,2
 
 CHECKED WITHOUT A GPU (2026-12-18)
     Built by a script from the base files, every replacement asserted (scratchpad ffpair/build_ff.py, build_ff2.py). CPU mock (numpy stand-ins
@@ -33,14 +36,14 @@ CHECKED WITHOUT A GPU (2026-12-18)
     - the packer's files of the five earlier q equal the earlier packer's (50 datasets), and its files of new q (4,2,2), (-3,1,0) equal corr.
 
 NOT CHECKED
-    anything on a GPU: memory (the phases of the 173 q take about 8.7 GB on the one GPU, before 1.6 GB) and time (the q sums cost about
-    5.4 times more); the walltime and cfgs per task of the job script are the base's.
+    anything on a GPU: memory (the phases of the 133 q take about 6.7 GB on the one GPU; 8.7 GB with 173 q, 1.6 GB with the earlier 31 q) and time (the q sums cost about
+    4.3 times the earlier 31 q; 5.4 with 173 q); the walltime and cfgs per task of the job script are the base's.
 
 FILES (md5, first 8 characters)
-    d86fa58e  FF_covshift_pair_a09m310_streame_frontier.py
-    dfe5eec9  FF_covshift_pair_a09m310_streame_frontier.sh
-    8f1b8eba  packFF_pair_a09m310_streame_frontier.py
-    e4cc59ee  packFF_pair_a09m310_streame_riker.sh
+    02c3fbae  FF_covshift_pair_a09m310_streame_frontier.py
+    0915caa6  FF_covshift_pair_a09m310_streame_frontier.sh
+    7f27ee31  packFF_pair_a09m310_streame_frontier.py
+    5546df28  packFF_pair_a09m310_streame_riker.sh
 
 HISTORY: the comments of the earlier versions, moved out of the code on 2026-12-18.
 

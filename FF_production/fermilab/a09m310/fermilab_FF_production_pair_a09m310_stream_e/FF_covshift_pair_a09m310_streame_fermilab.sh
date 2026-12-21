@@ -14,7 +14,7 @@
 #SBATCH -o ./logs/FF_pair_%A_%a.out
 #SBATCH -e ./logs/FF_pair_%A_%a.err
 
-# Gluon operator with the q list of the pair-layout 2pt (173 q): a09m310 streame on fermilab, any boost direction. Runs FF_covshift_pair_a09m310_streame_fermilab.py.
+# Gluon operator with the q list of the pair-layout 2pt (133 q): a09m310 streame on fermilab, any boost direction. Runs FF_covshift_pair_a09m310_streame_fermilab.py.
 # Submit from this folder:  mkdir -p logs && sbatch --time=06:00:00 --export=ALL,SMEAR=hyp,BOOST_DIRECTION=z FF_covshift_pair_a09m310_streame_fermilab.sh      (first test: --export=ALL,NCFG=1,... --array=0)
 # SMEAR hyp or flow and BOOST_DIRECTION x, y or z are both required; the direction is in the output folder and file names.
 # README.txt: output size, what is checked, and the comments of the earlier versions of this script (cfgs per task, times, history).

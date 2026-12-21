@@ -1,7 +1,7 @@
 #Packs the gluon operator of the per-cfg files of FF_covshift_pair_a09m310_streame_frontier.py (a09m310 streame, the q list of the pair-layout 2pt) per momentum
 #transfer q, for the local analysis with the packs of tools/package_2pt_production_pair.py: one file per q of --q with a cfg axis, the
 #operator on all Lt time slices (no roll to any source). The packed files have the layout and names of the earlier FF packs.
-#    python3 packFF_pair_frontier_a09m310_streame.py --smear hyp --boost_direction z --q 0,0,0 2,0,0 4,2,2
+#    python3 packFF_pair_frontier_a09m310_streame.py --smear hyp --boost_direction z --q 0,0,0 2,0,0 2,2,2
 #The values are stored as they are on disk: volume sum with exp(+i 2pi/Ls q.x) at the start point x of the Wilson line, which runs from x to x - w
 #along the boost direction. No centering phase is applied. Pair FF(q) with the 2pt of the same q and the same boost direction.
 #All cfgs whose per-cfg file exists are packed; the number is in the file names (ncfg). The comments of the earlier versions are in README.txt.
