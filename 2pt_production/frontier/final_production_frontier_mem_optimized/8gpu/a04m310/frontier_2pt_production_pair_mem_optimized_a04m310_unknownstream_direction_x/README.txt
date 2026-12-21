@@ -24,6 +24,13 @@ THE CODE
                  C Gamma_source for G5, G5G4, G3G5 and G1G5 and the former y line -C G2G5 for G2G5 (C = g2 g4 contains g2), so the
                  special case for direction y is gone. The matrices have entries 0, +-1, +-i: the output is bitwise unchanged.
                  Main before this change: md5 e2d28054 (this version of the z mains, with the setup import changed, is what the GPU tests Delta 25542918-20 and Frontier 6211639 run).
+              5. (2026-12-21, user) no fb_dic: each forward or backward part is saved straight from corr_slab[..., t_index] (the same .npy
+                 bytes), and the merge takes the dataset shape from corr_dic. Saves host memory of rank 0: fb_dic held both directions of
+                 every case, 2.38 GB here (tsep 42, 2894 pairs). GPU memory unchanged.
+              6. (2026-12-21, user) the gamma factors of every interpolator are made once, after the DIRECTION line that makes G2G5:
+                 sink_factors = (C Gamma, G5 Gamma) and source_factors = (Gamma_bar G5, -Gamma_bar C); the sink and source loops read them
+                 (for i_gamma_sink, (CG_sink, G5G_sink) ...; for i_gamma_source, (GbarG5, CG_source) ...). Bitwise unchanged.
+                 Main before changes 5 and 6: md5 6d9fb6dc.
     unchanged physics, solver, sources, smearings, gammas, tsep, MPI and job layout, output folder, file names and file contents (to rounding)
 
 GPU MEMORY THAT DEPENDS ON THE MOMENTA (frontier, 32 GPUs, 6 local time slices = 1.57 M sites per GPU, nt_chunk 2, 275 momenta, 2894 pairs)
@@ -55,13 +62,17 @@ CHECKED WITHOUT A GPU (2026-12-21)
     Change 4 (2026-12-21): CPU mock, main before vs after the change, Delta a09 e on x, y and z, Delta a06 on y, Frontier a04 on y:
     the 14 files and all 11576 correlator datasets bitwise identical in each.
 
+    Changes 5 and 6 (2026-12-21): CPU mock, main before vs after each change separately, Delta a09 e on x, y and z, Delta a06 on y,
+    Frontier a04 on y: the 14 files, their groups and attributes and all 11576 correlator datasets bitwise identical in each; no parts
+    folder left after the merge.
+
 NOT CHECKED
     anything on a GPU: the GPU memory (the numbers above are array sizes, not a measured peak), the time per source (the contraction does
     far fewer operations: the Fourier sums about 275/11 = 25 times fewer, the source gamma 10.5 times fewer, one proton Wick
     contraction less; not timed), the cupy einsum speed of the per-axis sums.
 
 FILES (md5, first 8 characters)
-    6d9fb6dc  2pt_production_pair_mem_optimized_a04m310_unknownstream_frontier.py
+    8581f88c  2pt_production_pair_mem_optimized_a04m310_unknownstream_frontier.py
     19c7b541  2pt_production_pair_mem_optimized_a04m310_unknownstream_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
     9faeb987  setup_2pt_production_pair_a04m310_unknownstream_frontier.py

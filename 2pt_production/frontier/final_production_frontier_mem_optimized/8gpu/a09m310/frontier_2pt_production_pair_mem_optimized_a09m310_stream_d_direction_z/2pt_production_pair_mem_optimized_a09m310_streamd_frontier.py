@@ -103,6 +103,12 @@ if boost_direction == "y":
     gamma_list[2] = -gamma_list[2]
     gamma_names[2] = "G2G5"
 G4, G5, charge = gamma.gamma(8), gamma.gamma(15), gamma.gamma(10)     # g4, g5 and C = g2 g4, in PyQUDA's DeGrand-Rossi convention
+#the gamma factors of every interpolator, made once here (after the DIRECTION line above, so that G2G5 has its sign), 2026-12-21:
+#sink (C Gamma, G5 Gamma) and source (Gamma_bar G5, -Gamma_bar C) with Gamma_bar = G4 Gamma^dagger G4. The proton source diquark -Gamma_bar C
+#equals C Gamma for G5, G5G4, G3G5 and G1G5, and gives the same rule for G2G5 (y), for which C G2G5 = +Gamma_bar C (C = g2 g4 contains g2)
+gamma_bar_list = [G4 @ g.conj().T @ G4 for g in gamma_list]
+sink_factors = [(charge @ g, G5 @ g) for g in gamma_list]
+source_factors = [(g @ G5, -g @ charge) for g in gamma_bar_list]
 parity_p = (gamma.gamma(0) + gamma.gamma(8)) / 2                      # (1 + g4) / 2
 parity_m = (gamma.gamma(0) - gamma.gamma(8)) / 2                      # (1 - g4) / 2
 eps_color = make_eps()
@@ -295,9 +301,8 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                             deviceSynchronize()
                             s = perf_counter()
 
-                            for i_gamma_sink, gamma_sink in enumerate(gamma_list):
+                            for i_gamma_sink, (CG_sink, G5G_sink) in enumerate(sink_factors):      # C Gamma_sink (proton), G5 Gamma_sink (pion)
 
-                                CG_sink, G5G_sink = charge @ gamma_sink, G5 @ gamma_sink
                                 pion_open_grid   = cp.empty((4, 4, n_px, n_py, n_pz, latt_info.Lt), "<c16")          # (4,4,px,py,pz,Lt_local). MEMORY: on the momentum grid
                                 proton_open_grid = cp.empty((4, 4, 4, 4, n_px, n_py, n_pz, latt_info.Lt), "<c16")    # (4,4,4,4,px,py,pz,Lt_local)
                                 for tc in range(0, latt_info.Lt, delta_params.nt_chunk):
@@ -341,16 +346,11 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                                                                          ["src_spin_1", "src_spin_2", "snk_spin_3", "src_spin_3", "px", "py", "pz", "t"])
                                     del diquark, proton_site, pion_site, p1, p2, ph_x
 
-                                for i_gamma_source, gamma_source in enumerate(gamma_list):
-
-                                    gamma_source_bar = G4 @ gamma_source.conj().T @ G4
-                                    #the proton source diquark, -Gamma_bar_source C: equal to C Gamma_source for G5, G5G4, G3G5 and G1G5, and the same rule for G2G5 (y),
-                                    #for which C G2G5 = +Gamma_bar C (C = g2 g4 contains g2). One line for every direction (2026-12-21; output bitwise unchanged)
-                                    CG_source = -gamma_source_bar @ charge
+                                for i_gamma_source, (GbarG5, CG_source) in enumerate(source_factors):      # Gamma_bar_source G5 (pion), -Gamma_bar_source C (proton)
 
                                     #MEMORY: the source gamma on every point of the momentum grid first (no copy of the open spins for every pair);
                                     #then every case takes the grid point of the p_f of each pair, times the source weight of its q
-                                    pion_grid   = contract(gamma_source_bar @ G5, ["src_spin_2", "src_spin_1"],
+                                    pion_grid   = contract(GbarG5,                ["src_spin_2", "src_spin_1"],
                                                            pion_open_grid,        ["src_spin_2", "src_spin_1", "px", "py", "pz", "t"],
                                                            ["px", "py", "pz", "t"])                                                                 # (px,py,pz,Lt_local)
                                     proton_grid = contract(CG_source,             ["src_spin_1", "src_spin_2"],
