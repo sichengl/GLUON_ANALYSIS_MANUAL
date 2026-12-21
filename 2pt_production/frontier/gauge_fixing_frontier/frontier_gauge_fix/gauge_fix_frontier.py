@@ -4,7 +4,7 @@ from time import perf_counter
 from pyquda_utils import core, io
 from cupy.cuda.runtime import deviceSynchronize
 from coulomb_smearing_boost_direction import coulomb_gauge_theta      # in this folder: byte copy of the 2pt production's (the same theta as the 2pt)
-from setup_gauge_fix_a06m310_frontier import *      # lattice, grid, gauge-fixing values, folders, cfg_list(stream)
+from setup_gauge_fix_frontier import *      # gauge-fixing values, the ensemble table, folders, cfg_list(ensemble, stream)
 
 import sys, traceback
 from mpi4py import MPI
@@ -17,49 +17,54 @@ def abort_on_error(exc_type, exc_value, exc_tb):
     MPI.COMM_WORLD.Abort(1)
 sys.excepthook = abort_on_error
 
-#Offline Coulomb gauge fixing of a06m310 on Frontier. For every cfg of --stream from position --icfg (--n cfgs): read the raw MILC file of
-#gauge_<stream>, fix it with PyQUDA's gauge.fixingOVR at the 2pt production settings (setup file), and write it as a MILC file, the format of the
-#raw files (single precision), with the same file name to gauge_<stream>_coulomb; the Frontier 2pt reads it instead of fixing the gauge in every job.
+#Offline Coulomb gauge fixing on Frontier, for --ensemble a09m310, a06m310 or a04m310. For every cfg of --stream from position --icfg (--n cfgs):
+#read the raw MILC file of <ensemble>/gauge_<stream>, fix it with PyQUDA's gauge.fixingOVR at the 2pt production settings (setup file), and write
+#it as a MILC file, the format of the raw files (single precision), with the same file name to <ensemble>/gauge_<stream>_coulomb; the Frontier 2pt
+#reads it instead of fixing the gauge in every job.
 #A file is written only if theta <= theta_max. It is written under a temporary name, read back as the 2pt reads it (readMILCGauge) and checked
 #(links within read_back_max of the field in memory: single precision rounding; theta of the read-back field <= theta_max), and only then
 #renamed to its final name, so a file under the final name is complete and checked. A cfg whose fixed file exists is skipped.
-#Every cfg gets one line in record_dir/gauge_fix_<stream>.txt: FIXED, HELD (theta above theta_max, no file), BAD (read back failed) or SKIP.
-#Run (the job script gauge_fix_a06m310_frontier.sh starts it):  python3 -m mpi4py gauge_fix_a06m310_frontier.py --stream e --icfg 0 --n 20
+#Every cfg gets one line in record_file(ensemble, stream): FIXED, HELD (theta above theta_max, no file), BAD (read back failed) or SKIP.
+#Run (the job script gauge_fix_frontier.sh starts it):  python3 -m mpi4py gauge_fix_frontier.py --ensemble a09m310 --stream e --icfg 0 --n 20
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--stream", type=str, required=True, choices=sorted(ensemble))
-parser.add_argument("--icfg", type=int, required=True)      # starting position in cfg_list(stream)
+parser.add_argument("--ensemble", type=str, required=True, choices=sorted(ensembles))
+parser.add_argument("--stream", type=str, required=True)    # one of the streams of the ensemble in the setup
+parser.add_argument("--icfg", type=int, required=True)      # starting position in cfg_list(ensemble, stream)
 parser.add_argument("--n", type=int, required=True)         # number of cfgs of this run
 args = parser.parse_args()
-stream = args.stream
+ensemble, stream = args.ensemble, args.stream
+if stream not in ensembles[ensemble]["streams"]:
+    parser.error(f"--stream {stream}: {ensemble} has the streams {sorted(ensembles[ensemble]['streams'])}")
+GLs, GLt, grid_size = ensembles[ensemble]["GLs"], ensembles[ensemble]["GLt"], ensembles[ensemble]["grid_size"]
 job_id = os.environ.get("SLURM_JOB_ID", "nojob")
 
 
 #======== QUDA initialization ========
-core.init(grid_size, resource_path=quda_resource_path)
+core.init(grid_size, resource_path=quda_resource_path(ensemble))
 latt_info = core.LatticeInfo([GLs, GLs, GLs, GLt])
 comm = latt_info.mpi_comm
 logger = core.getLogger()
 
-cfgs = cfg_list(stream)[args.icfg:args.icfg + args.n]      # every rank lists the same folder
-logger.info(f"stream {stream}, icfg {args.icfg}, n {args.n}: cfgs {cfgs}")
+cfgs = cfg_list(ensemble, stream)[args.icfg:args.icfg + args.n]      # every rank lists the same folder
+logger.info(f"ensemble {ensemble}, stream {stream}, icfg {args.icfg}, n {args.n}: cfgs {cfgs}")
 if latt_info.mpi_rank == 0:
-    os.makedirs(f"{milc_dir}/gauge_{stream}_coulomb", exist_ok=True)
-    os.makedirs(record_dir, exist_ok=True)
+    os.makedirs(os.path.dirname(fixed_file(ensemble, stream, 0)), exist_ok=True)
+    os.makedirs(os.path.dirname(record_file(ensemble, stream)), exist_ok=True)
 comm.Barrier()
 
 def record(cfg, status, text):
     #one line per cfg, appended by rank 0
     if latt_info.mpi_rank == 0:
-        with open(f"{record_dir}/gauge_fix_{stream}.txt", "a") as f:
+        with open(record_file(ensemble, stream), "a") as f:
             f.write(f"{cfg} {status} job {job_id} {text}\n")
     logger.info(f"{status} CFG #{cfg}: {text}")
 
 
 for cfg in cfgs:
-    raw = raw_file(stream, cfg)
-    fixed = fixed_file(stream, cfg)
-    if os.path.exists(fixed):                       # only a complete file is renamed to this name
+    raw = raw_file(ensemble, stream, cfg)
+    fixed = fixed_file(ensemble, stream, cfg)
+    if os.path.exists(fixed):                       # only a checked file is renamed to this name
         record(cfg, "SKIP", f"{fixed} exists")
         continue
 

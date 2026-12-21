@@ -1,23 +1,30 @@
 #Packs the gluon operator of the per-cfg files of FF_covshift_pair_frontier.py (any ensemble and stream, the q list of the pair-layout 2pt) per momentum
 #transfer q, for the local analysis with the packs of tools/package_2pt_production_pair.py: one file per q of --q with a cfg axis, the
 #operator on all Lt time slices (no roll to any source). The packed files have the layout and names of the earlier FF packs.
-#    python3 packFF_pair_frontier.py --ensemble a09m310 --stream e --smear hyp --boost_direction z --q 0,0,0 2,0,0 2,2,2
+#    python3 packFF_pair_frontier.py --ensemble a09m310 --stream e --smear hyp --boost_direction z                                (q_list below)
+#    python3 packFF_pair_frontier.py --ensemble a09m310 --stream e --smear hyp --boost_direction z --q 0,0,0 -2,0,0 2,-1,-2      (these q)
+#    python3 packFF_pair_frontier.py --ensemble a09m310 --stream e --smear hyp --boost_direction z --q all                       (every q of the files)
 #The values are stored as they are on disk: volume sum with exp(+i 2pi/Ls q.x) at the start point x of the Wilson line, which runs from x to x - w
 #along the boost direction. No centering phase is applied. Pair FF(q) with the 2pt of the same q and the same boost direction.
 #All cfgs whose per-cfg file exists are packed; the number is in the file names (ncfg). The comments of the earlier versions are in README.txt.
 import argparse
+import sys
 from pathlib import Path
 import h5py
 import numpy as np
 from setup_FF_pair_frontier import ensembles, cfg_list as stream_cfg_list, run_tag, FF_file, ff_dir      # in this folder
+
+#======== the q to pack: one file per q, [qx, qy, qz] in units of 2pi/L, labels as seen from the boost direction. Edit this list, or give --q ========
+q_list = [[0, 0, 0], [2, 0, 0], [-2, 0, 0], [0, 2, 0], [0, -2, 0]]
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--ensemble", type=str, required=True, choices=list(ensembles))           # a09m310, a06m310 or a04m310
 parser.add_argument("--stream", type=str, required=True)                                      # a stream of the ensemble in the setup file
 parser.add_argument("--smear", type=str, required=True, choices=["hyp", "flow"])              # HYP smearing or Wilson flow
 parser.add_argument("--boost_direction", type=str, required=True, choices=["x", "y", "z"])    # lattice axis of the Wilson line
-parser.add_argument("--q", nargs="+", default=["0,0,0", "2,0,0", "-2,0,0", "0,2,0", "0,-2,0"], help="q to pack, qx,qy,qz in units of 2pi/L")
-args = parser.parse_args()
+parser.add_argument("--q", nargs="+", default=None, help="q to pack instead of q_list: qx,qy,qz qx,qy,qz ..., or all")
+#argparse takes a word that starts with "-", as the q -2,0,0, for an option: a space in front of it makes it a value (int() ignores the space)
+args = parser.parse_args([" " + word if word.startswith("-") and "," in word else word for word in sys.argv[1:]])
 smear = args.smear
 boost_direction = args.boost_direction
 ensemble = args.ensemble
@@ -29,7 +36,12 @@ tag = run_tag(ensemble, stream)                    # a09m310_streame
 SAVE_DIR = Path(f"{ff_dir}/{ensemble}_FF_pair_byq_{tag.replace(ensemble + '_', '')}_direction_{boost_direction}")
 
 #======== what to pack ========
-q_pack_list = [[int(v) for v in q.split(",")] for q in args.q]      # one file per q, in units of 2pi/L
+if args.q is None:
+    q_pack_list = q_list
+elif args.q == ["all"]:
+    q_pack_list = None                             # every q of the FF files, read from their qlist below
+else:
+    q_pack_list = [[int(v) for v in q.split(",")] for q in args.q]
 cfg_all = stream_cfg_list(ensemble, stream)        # every cfg of the stream: those with a per-cfg file are packed
 n_w = 10                                           # Wilson-line lengths w = 0 .. n_w-1
 Lt = ensembles[ensemble]["GLt"]
@@ -60,7 +72,8 @@ with h5py.File(FF_name(cfg_list[0]), "r") as f:
     assert f["corr"].shape[-1] == Lt, f"corr: time axis is not {Lt} long"
 assert level_file[:n_level] == list(range(n_level)), f"smearing levels of the FF files {level_file} do not start with 0 .. {n_level - 1}"
 assert w_file[:n_w] == list(range(n_w)), f"Wilson lines of the FF files {w_file} do not start with 0 .. {n_w - 1}"
-q_pack_list = [[int(v) for v in q] for q in q_pack_list]
+if q_pack_list is None:
+    q_pack_list = q_file
 assert len({tuple(q) for q in q_pack_list}) == len(q_pack_list), f"a q appears twice in q_pack_list: {q_pack_list}"
 read_plan = []                                     # (dataset, q index) of every q
 for q in q_pack_list:

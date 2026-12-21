@@ -9,8 +9,9 @@
 #SBATCH -e ./logs/packFF_pair_riker_%j.out
 # Packs the gluon operator of the pair q list with packFF_pair_frontier.py on a RIKER node (every packer of Orion data runs on Riker, never on a Frontier node;
 # Riker mounts /lustre/orion). In a Riker shell (ssh riker.olcf.ornl.gov), from this folder:
-#     mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh                     (the five q of the earlier packs)
-#     mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh --q 0,0,0 2,2,2      (any q of the files)
+#     mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh      (q_list at the top of the packer)
+#     mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh --q 0,0,0 -2,0,0 2,-1,-2      (these q)
+#     mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh --q all      (every q of the files)
 # Python: the Riker venv /ccs/home/$USER/riker_pack_venv (numpy + h5py), as tools/package_2pt_production_pair_riker.sh. One reader process.
 set -o pipefail                    # a python failure fails the job (sacct FAILED)
 [[ $(hostname) == riker* ]] || { echo "this node is $(hostname), not Riker: submit this script on riker.olcf.ornl.gov"; exit 1; }

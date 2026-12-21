@@ -1,5 +1,0 @@
-5ad47535b55b6fdde346dfa15a10be8b  README.txt
-86169bf4025dbf928a2c27b18c2e4e01  coulomb_smearing_boost_direction.py
-65dfac3e89d5047abc09b4215a00835d  gauge_fix_a09m310_frontier.py
-d0bae05f041e188cd9962411fc388777  gauge_fix_a09m310_frontier.sh
-3940579e8885c154b1b1104c47b5ed51  setup_gauge_fix_a09m310_frontier.py

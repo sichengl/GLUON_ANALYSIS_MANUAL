@@ -6,7 +6,7 @@ THE CODE
     setup     setup_FF_pair_frontier.py: lattice, MPI grid and streams of every ensemble, folders, file names, cfg_list(ensemble, stream)
     job       FF_covshift_pair_frontier.sh: ENSEMBLE, STREAM, SMEAR, BOOST_DIRECTION and ICFG_START are all required; environment and srun workers
               as in 2pt_production/frontier/gauge_fixing_frontier (own PyQUDA build, $HOME/sw/pyquda-own/env.sh)
-    packer    packFF_pair_frontier.py and packFF_pair_riker.sh (runs on Riker): one file per q of --q
+    packer    packFF_pair_frontier.py and packFF_pair_riker.sh (runs on Riker): one file per q of q_list (top of the packer), of --q, or of every q (--q all)
     base      ../old_production_code/a09m310/frontier_FF_production_pair_a09m310_stream_e (main 02c3fbae). The calculation at every smearing level
               and Wilson line is the base's. Changed: ensemble and stream are arguments, the gauge input, the time split over GCDs, one cfg in
               memory at a time, finished cfgs are skipped, files are written as .tmp and renamed.
@@ -38,14 +38,15 @@ RUN (from this folder)
         mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp ICFG_START=0 CFGS_PER_WORKER=1 sbatch --time=02:00:00 -N 1 FF_covshift_pair_frontier.sh
     a04m310 needs an even -N. The next job starts at ICFG_START + workers x CFGS_PER_WORKER.
     pack (on Riker):
-        mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh --q 0,0,0 2,2,2
+        mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh --q 0,0,0 -2,0,0 2,-1,-2
+        without --q: the q_list at the top of packFF_pair_frontier.py; --q all: every q of the files
 
 CHECKED WITHOUT A GPU (2026-12-21)
     CPU mock (numpy stand-ins for cupy and PyQUDA, 4^3 x 8 lattice, random links, all smearing levels and Wilson lines, 2 cfgs), hyp along z and x,
     flow along y. This code read a gauge-transformed copy of the field that the base code read:
     - corr equals the base's at all 133 q to 4e-14 (largest value 22), with 1 rank and with the time axis split over 2 ranks;
     - a06m310, a04m310 and a09m310 stream b find their files and names and give the same numbers on the small lattice;
-    - finished cfgs and cfgs without a fixed file are skipped; the packed q (2,-1,-2) equals corr.
+    - finished cfgs and cfgs without a fixed file are skipped; the packs of all 133 q equal corr.
     The job script was run with stand-ins for srun and scontrol: nodes, ranks and cfg ranges of every worker.
 
 NOT CHECKED
@@ -54,7 +55,7 @@ NOT CHECKED
 
 FILES (md5, first 8 characters)
     133cfce7  FF_covshift_pair_frontier.py
-    9b93a387  packFF_pair_frontier.py
+    be283c6d  packFF_pair_frontier.py
     56bba123  setup_FF_pair_frontier.py
     47093775  FF_covshift_pair_frontier.sh
-    bda226a5  packFF_pair_riker.sh
+    8176d20a  packFF_pair_riker.sh
