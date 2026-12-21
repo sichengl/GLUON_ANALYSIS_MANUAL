@@ -40,7 +40,14 @@ local_analysis/final_analysis/*
 local_analysis/final_analysis/gluon_GFF/*
 !local_analysis/final_analysis/gluon_GFF/*.ipynb
 
-2PT_simple/
+# old analysis folders: kept on disk, not tracked (2026-12-21)
+/2PT_simple/
+/3pt_production_simple/
+/ratio_fit_simple/
+/ratio_production_simple/
+/smearing_parameter_opt/
+/ITD/
+/demo_r1r2_G5_to_G45.ipynb
 
 # Local agent instructions
 /AGENTS.md
