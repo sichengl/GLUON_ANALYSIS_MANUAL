@@ -1,0 +1,198 @@
+import numpy as np
+from pt2_comm_tools_pair import TwoPtParams      # tools/pt2_comm_tools_pair.py, copied into the run folder by the job script
+
+
+#======== parameters of the 2pt run, kept in the class; those not set here keep the defaults of TwoPtParams ========
+#(temporal_shift 5, spatial_shift 3, t_boundary -1, anisotropy 1.0, xi_0 1.0, mrhs 12, gauge_fix_dir 3, hyp_dir_ignore -1, --icfg 0, --n 20)
+delta_params = TwoPtParams()
+
+#lattice and cfgs
+delta_params.GLs = 32
+delta_params.GLt = 96
+delta_params.cfg_first = 204
+delta_params.cfg_step = 6
+
+#sources of the first cfg; they move by temporal_shift and spatial_shift from one cfg to the next
+delta_params.t_base = np.arange(0, delta_params.GLt, 4)     # 24 t_src
+delta_params.x_base = np.arange(0, delta_params.GLs, 8)     # 4 x
+delta_params.y_base = np.arange(0, delta_params.GLs, 8)     # 4 y
+delta_params.z_base = np.arange(0, delta_params.GLs, 4)     # 8 z                      # 24 x 4 x 4 x 8 = 3072 sources
+
+#QUDA: grid of 8 GCDs along t (12 time slices each), clover Wilson Dirac operator, multigrid solver. With 12 time slices the multigrid blocks
+#below would give odd coarse time extents; QUDA then halves those blocks itself (warning in the log), as it did once on Delta
+delta_params.grid_size = [1, 1, 1, 8]
+delta_params.mass = -0.05138
+delta_params.tol = 1e-8
+delta_params.maxiter = 1000
+delta_params.clover_coeff_t = 1.04243
+delta_params.clover_coeff_r = 1.04243
+delta_params.multigrid = [[4, 4, 4, 4], [2, 2, 2, 2]]
+
+#Coulomb gauge fixing by overrelaxation, then one HYP step
+delta_params.gauge_fix_Nsteps = 80000
+delta_params.gauge_fix_verbose_interval = 500
+delta_params.gauge_fix_relax_boost = 1.7
+delta_params.gauge_fix_tolerance = 1e-12
+delta_params.gauge_fix_reunit_interval = 10
+delta_params.gauge_fix_stopWtheta = 1
+delta_params.hyp_n_steps = 1
+delta_params.hyp_alpha1 = 0.75
+delta_params.hyp_alpha2 = 0.6
+delta_params.hyp_alpha3 = 0.3
+
+#40 GB A100s: the site-local contractions run on nt_chunk local time slices at a time
+delta_params.nt_chunk = 4
+
+#smearings [rho_T, rho_z, mom_frac], each with its own quark boost k = mom_frac * mom_max along z; interpolators
+delta_params.smear_list = [[4.5, 2.25, 0.8],       # boosted, for pz >= 2
+                           [1.5, 1.5, 0.0]]        # unboosted, for pz 0-1
+delta_params.mom_min = 0
+delta_params.mom_max = 6
+delta_params.k_list = [np.array([0, 0, frac * delta_params.mom_max]) for rho_T, rho_z, frac in delta_params.smear_list]
+delta_params.gamma_ids = [15, 7, 11]                # Gamma(15) = G5, Gamma(7) = G5G4 = -G4G5, Gamma(11) = G3G5
+
+#momentum pairs: every case is a list of (p_f, p_i) pairs, labels as seen from the boost direction (the third entry is along the boost).
+#Only these pairs are computed and saved, each as its own dataset. The main takes q = p_f - p_i of each pair for its source phase.
+delta_params.pz_list = list(range(delta_params.mom_min, delta_params.mom_max + 1))     # 0, 1, ..., 6
+
+#forward: p_f = p_i = (0,0,pz)
+pairs_forward = []
+for pz in delta_params.pz_list:
+    pairs_forward.append(((0, 0, pz), (0, 0, pz)))
+
+#sym_0xi: P = (0,0,pz), p_f = (px,py,pz), p_i = (-px,-py,pz), so q = (2px,2py,0)
+p_T_sym_0xi = [( 1, 0), (-1, 0), ( 0, 1), ( 0,-1), ( 1, 1), ( 1,-1), (-1, 1), (-1,-1),      # q_T^2 = 4, 8 (the old 8)
+               ( 2, 0), (-2, 0), ( 0, 2), ( 0,-2),                                          # q_T^2 = 16
+               ( 2, 1), ( 2,-1), (-2, 1), (-2,-1), ( 1, 2), ( 1,-2), (-1, 2), (-1,-2)]      # q_T^2 = 20
+pairs_sym_0xi = []
+for px, py in p_T_sym_0xi:
+    for pz in delta_params.pz_list:
+        pairs_sym_0xi.append(((px, py, pz), (-px, -py, pz)))
+
+#sym_non0xi: P = (0,0,pz), p_f = (px,py,pz+dz), p_i = (-px,-py,pz-dz) with dz = +1 or -1, so q = (2px,2py,2dz)
+p_T_sym_non0xi = [( 0, 0), ( 1, 0), (-1, 0), ( 0, 1), ( 0,-1), ( 1, 1), ( 1,-1), (-1, 1), (-1,-1),      # q_T^2 = 0, 4, 8 (the old 9)
+                  ( 2, 0), (-2, 0), ( 0, 2), ( 0,-2)]                                                  # q_T^2 = 16
+p_T_sym_non0xi_pz6 = [( 2, 1), ( 2,-1), (-2, 1), (-2,-1), ( 1, 2), ( 1,-2), (-1, 2), (-1,-2)]          # q_T^2 = 20, at pz = 6 only (-t < 4 for the pion there)
+pairs_sym_non0xi = []
+for dz in [1, -1]:
+    for px, py in p_T_sym_non0xi:
+        for pz in delta_params.pz_list:
+            pairs_sym_non0xi.append(((px, py, pz + dz), (-px, -py, pz - dz)))
+    for px, py in p_T_sym_non0xi_pz6:
+        pairs_sym_non0xi.append(((px, py, 6 + dz), (-px, -py, 6 - dz)))
+
+#asy_0xi: one of p_f and p_i is (0,0,pz), the other is (px,py,pz)
+p_T_asy = [( 1, 0), (-1, 0), ( 0, 1), ( 0,-1), ( 1, 1), ( 1,-1), (-1, 1), (-1,-1),      # q_T^2 = 1, 2 (the old 8)
+           ( 2, 0), (-2, 0), ( 0, 2), ( 0,-2),                                          # q_T^2 = 4
+           ( 2, 1), ( 2,-1), (-2, 1), (-2,-1), ( 1, 2), ( 1,-2), (-1, 2), (-1,-2),      # q_T^2 = 5
+           ( 2, 2), ( 2,-2), (-2, 2), (-2,-2)]                                          # q_T^2 = 8
+pairs_asy_0xi = []
+for px, py in p_T_asy:
+    for pz in delta_params.pz_list:
+        pairs_asy_0xi.append(((px, py, pz), (0, 0, pz)))      # p_i = (0,0,pz)
+        pairs_asy_0xi.append(((0, 0, pz), (px, py, pz)))      # swapped: p_f = (0,0,pz)
+
+#asy_non0xi: one of p_f and p_i is (0,0,pz), the other is (px,py,pz+dz) with dz = +1, -1, +2 or -2
+pairs_asy_non0xi = []
+for dz in [1, -1, 2, -2]:
+    for px, py in [(0, 0)] + p_T_asy:
+        for pz in delta_params.pz_list:
+
+            pair = ((px, py, pz + dz), (0, 0, pz))      # p_i = (0,0,pz)
+            if pair not in pairs_asy_non0xi:             # with p_T = 0 the same pair can come from two dz
+                pairs_asy_non0xi.append(pair)
+
+            pair = ((0, 0, pz), (px, py, pz + dz))      # swapped: p_f = (0,0,pz)
+            if pair not in pairs_asy_non0xi:
+                pairs_asy_non0xi.append(pair)
+
+#Equal_energy_perp_q: p_f = (pfx,pfy,pz), p_i = (pix,piy,pz) with |p_f,T| = |p_i,T|, so E_f = E_i
+pf_pi_T_Equal_energy_perp_q = [                       # ((p_f,x, p_f,y), (p_i,x, p_i,y)), both at pz
+    (( 1, 0), ( 0,-1)), (( 1, 0), ( 0, 1)), ((-1, 0), ( 0,-1)), ((-1, 0), ( 0, 1)),     # the old 4: q = (+-1,+-1,0), p_f = (qx,0,pz), p_i = (0,-qy,pz)
+    (( 0, 1), (-1, 0)), (( 0,-1), (-1, 0)), (( 0, 1), ( 1, 0)), (( 0,-1), ( 1, 0)),     # q_T^2 = 2,  p_T^2 = 1
+    (( 1, 1), (-1, 1)), (( 1,-1), (-1,-1)), ((-1, 1), ( 1, 1)), ((-1,-1), ( 1,-1)),     # q_T^2 = 4,  p_T^2 = 2
+    (( 1, 1), ( 1,-1)), ((-1, 1), (-1,-1)), (( 1,-1), ( 1, 1)), ((-1,-1), (-1, 1)),
+    (( 2, 0), ( 0,-2)), (( 0, 2), (-2, 0)), (( 2, 0), ( 0, 2)), (( 0,-2), (-2, 0)),     # q_T^2 = 8,  p_T^2 = 4
+    ((-2, 0), ( 0,-2)), (( 0, 2), ( 2, 0)), ((-2, 0), ( 0, 2)), (( 0,-2), ( 2, 0)),
+    (( 2,-1), ( 1,-2)), ((-1, 2), (-2, 1)), (( 2, 1), ( 1, 2)), ((-1,-2), (-2,-1)),     # q_T^2 = 2,  p_T^2 = 5
+    ((-2,-1), (-1,-2)), (( 1, 2), ( 2, 1)), ((-2, 1), (-1, 2)), (( 1,-2), ( 2,-1)),
+    (( 1, 2), (-1, 2)), (( 1,-2), (-1,-2)), ((-1, 2), ( 1, 2)), ((-1,-2), ( 1,-2)),     # q_T^2 = 4,  p_T^2 = 5
+    (( 2, 1), ( 2,-1)), ((-2, 1), (-2,-1)), (( 2,-1), ( 2, 1)), ((-2,-1), (-2, 1)),
+    (( 2,-1), (-1,-2)), (( 1, 2), (-2, 1)), (( 2, 1), (-1, 2)), (( 1,-2), (-2,-1)),     # q_T^2 = 10, p_T^2 = 5
+    ((-2,-1), ( 1,-2)), ((-1, 2), ( 2, 1)), ((-2, 1), ( 1, 2)), ((-1,-2), ( 2,-1)),
+    (( 2, 1), ( 1,-2)), ((-1, 2), (-2,-1)), (( 2,-1), ( 1, 2)), ((-1,-2), (-2, 1)),
+    ((-2, 1), (-1,-2)), (( 1, 2), ( 2,-1)), ((-2,-1), (-1, 2)), (( 1,-2), ( 2, 1)),
+    (( 2, 1), (-2, 1)), (( 2,-1), (-2,-1)), ((-2, 1), ( 2, 1)), ((-2,-1), ( 2,-1)),     # q_T^2 = 16, p_T^2 = 5
+    (( 1, 2), ( 1,-2)), ((-1, 2), (-1,-2)), (( 1,-2), ( 1, 2)), ((-1,-2), (-1, 2)),
+    (( 2, 2), (-2, 2)), (( 2,-2), (-2,-2)), ((-2, 2), ( 2, 2)), ((-2,-2), ( 2,-2)),     # q_T^2 = 16, p_T^2 = 8
+    (( 2, 2), ( 2,-2)), ((-2, 2), (-2,-2)), (( 2,-2), ( 2, 2)), ((-2,-2), (-2, 2)),
+    (( 2, 1), (-1,-2)), (( 1, 2), (-2,-1)), (( 2,-1), (-1, 2)), (( 1,-2), (-2, 1)),     # q_T^2 = 18, p_T^2 = 5
+    ((-2, 1), ( 1,-2)), ((-1, 2), ( 2,-1)), ((-2,-1), ( 1, 2)), ((-1,-2), ( 2, 1)),
+]
+pairs_Equal_energy_perp_q = []
+for (pfx, pfy), (pix, piy) in pf_pi_T_Equal_energy_perp_q:
+    for pz in delta_params.pz_list:
+        pairs_Equal_energy_perp_q.append(((pfx, pfy, pz), (pix, piy, pz)))
+
+#plain: q = 0, the pair (p, p) for every p_f and p_i of the cases above (275 momenta); these are also the sink momenta of the phase sums
+delta_params.pf_plain_list = []
+for case_pairs in [pairs_forward, pairs_sym_0xi, pairs_sym_non0xi, pairs_asy_0xi, pairs_asy_non0xi, pairs_Equal_energy_perp_q]:
+    for pf, pi in case_pairs:
+
+        if pf not in delta_params.pf_plain_list:
+            delta_params.pf_plain_list.append(pf)
+
+        if pi not in delta_params.pf_plain_list:
+            delta_params.pf_plain_list.append(pi)
+delta_params.pf_plain_list.sort()
+pairs_plain = []
+for p in delta_params.pf_plain_list:
+    pairs_plain.append((p, p))
+
+#case name -> its pairs; the case name is in the file names
+delta_params.pairs = {"forward": pairs_forward, "sym_0xi": pairs_sym_0xi, "sym_non0xi": pairs_sym_non0xi, "asy_0xi": pairs_asy_0xi,
+                      "asy_non0xi": pairs_asy_non0xi, "Equal_energy_perp_q": pairs_Equal_energy_perp_q, "plain": pairs_plain}
+
+#forward and backward time slices of the *_fb output (taken after the roll, so index 0 is t_src)
+delta_params.tsep_max = 20
+forward_index  = np.arange(delta_params.tsep_max)                           # 0, 1, 2, ..., 19:   C(t_src + tsep)
+backward_index = (-np.arange(delta_params.tsep_max)) % delta_params.GLt     # 0, 95, 94, ..., 77: C(t_src - tsep)
+delta_params.fb_index = {"pt2_forward": forward_index, "pt2_backward": backward_index}      # dataset name in the .h5 file: its time slices after the roll
+
+
+#======== cfgs, smearing operators and momentum tables (not in the class) ========
+cfg_list = np.arange(delta_params.cfg_first, delta_params.cfg_first + 800 * delta_params.cfg_step, delta_params.cfg_step)    # stream e 204, 210, ..., 4998
+cfg_measure_spacing = 1
+src_phase_sign = -1
+n_spatial_src = len(delta_params.x_base) * len(delta_params.y_base) * len(delta_params.z_base)
+smear_names = ["rho4p5z2p25", "rho1p5"]           # one name per row of delta_params.smear_list
+frac_str = [("%.3f" % frac).rstrip("0").rstrip(".").replace(".", "p") for rho_T, rho_z, frac in delta_params.smear_list]
+cluster = "frontier"      # the cluster, in every output name
+stream = "streame"      # the stream, in every output name
+smear_tag = f"a09m310_{stream}_{cluster}_coulomb_{'-'.join(smear_names)}_frac{'-'.join(frac_str)}_smear"      # ensemble, stream and cluster in every folder and file name (the main adds _direction_<d>); _smear: one smear axis per end
+
+#======== notes written into the .h5 attributes ========
+smearing_note = ("boosted Gaussian in Coulomb gauge, no gauge links: K(d) = exp(-(dx^2+dy^2)/rho_T^2 - dz^2/rho_z^2) exp(+i 2pi/L k.d), d = x - y, "
+                 "Gaussian part normalized to sum 1; source and sink smearings each run over the rows of smear_list, [rho_T, rho_z, mom_frac] with "
+                 "quark boost k = mom_frac * mom_max along z: [4.5, 2.25, 0.8] (k = 4.8) and [1.5, 1.5, 0] (k = 0)")
+gauge_fix_note = (f"Coulomb gauge fixing of the unsmeared links by overrelaxation, fixingOVR(gauge_dir={delta_params.gauge_fix_dir}, "
+                  f"Nsteps={delta_params.gauge_fix_Nsteps}, verbose_interval={delta_params.gauge_fix_verbose_interval}, "
+                  f"relax_boost={delta_params.gauge_fix_relax_boost}, tolerance={delta_params.gauge_fix_tolerance}, "
+                  f"reunit_interval={delta_params.gauge_fix_reunit_interval}, stopWtheta={delta_params.gauge_fix_stopWtheta}), before HYP")
+momentum_note = ("sink phase exp(-2 pi i p.(x - x_src)/L) (conjugate of PyQUDA MomentumPhase): the pair names and pf_list give the physical sink "
+                 "momentum p_f of every pair (pf_list; each pair is the group pf_<x>_<y>_<z>_pi_<x>_<y>_<z>); the quarks are boosted toward physical +z, so +pz has the best overlap")
+source_note = (f"spatial sources contracted: for every t_src, mean over the {n_spatial_src} positions x_src_list x y_src_list x z_src_list, weighted by "
+               "exp(-i 2pi/Ls q.x_src) with q = p_f - p_i of the pair. This phase is ALREADY APPLIED: do not apply it again in the 3pt build")
+time_reflection_note = ("C_ab(Lt - t) = s_a s_b C_ab(t) with s = +1 for G5, -1 for G5G4, +1 for G3G5 (a = gamma_sink, b = gamma_source): "
+                        "the elements pairing G5G4 with G5 or G3G5 are odd, include the sign when averaging forward and backward")
+time_index_note = (f"pt2_forward[..., tsep] = C(t_src + tsep), pt2_backward[..., tsep] = C(t_src - tsep), tsep = 0 .. {delta_params.tsep_max - 1}; "
+                   "index 0 is the source slice in both. dim_time gives the time after the roll, (t - t_src) % Lt, of every tsep; the other time slices are not saved")
+transfer_note = ("P_f = P_i + q (physical momenta, equal to the labels): source weight exp(-i 2pi/Ls q.x_src), gluon operator "
+                    "Fourier transformed with exp(+i 2pi/Ls q.z) (FF q_phase_sign = +1). The initial-state 2pt of a 3pt at sink "
+                    "label pf and transfer q is at label pf - q: the plain pair (p_i, p_i).")
+
+
+#======== path definitions ========
+current_dir = f"/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a09m310_final_production_pair_3072src_{stream}_{cluster}_direction_y"      # only the direction-y production writes here: the job script refuses other directions
+quda_resource_path = "/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/.cache/quda_final_8gcd"      # its own tuning cache: other GCD counts tune other kernels
+gauge_file_prefix = "/lustre/orion/lgt132/world-shared/DATA/MILC/a09m310/gauge/l3296f211b630m0074m037m440e"     # stream e
