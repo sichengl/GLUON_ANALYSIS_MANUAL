@@ -24,22 +24,7 @@ def abort_on_error(exc_type, exc_value, exc_tb):
     MPI.COMM_WORLD.Abort(1)
 sys.excepthook = abort_on_error
 
-#2pt production with (p_f, p_i) pairs: pion and proton 2pt for the 3pt with the gluon operator. Every source position is solved with the boosted
-#Coulomb-gauge smearing of each row of smear_list, sink smeared with every row and contracted with the gammas of gamma_ids: the full GEVP matrix
-#(2 smearings x 3 gammas at source and sink). One Fourier sum over all momenta of pf_plain_list; each case of the setup takes the p_f column of
-#its pairs and averages over the spatial sources with the weight exp(-i 2pi/Ls q.x_src), q = p_f - p_i. Output: one pion and one proton file per
-#case and cfg; in each file one group per pair, pf_<x>_<y>_<z>_pi_<x>_<y>_<z>, with the datasets pt2_forward and pt2_backward.
-#--boost_direction x, y or z is the lattice axis of the boost; every place that depends on it is marked DIRECTION.
-#The comments of the earlier versions of this file (its history) are in README.txt.
-#MEMORY-OPTIMIZED VERSION (2026-12-21): copy of frontier/final_production_frontier/8gpu/a09m310/frontier_2pt_production_pair_a09m310_stream_d_direction_z/2pt_production_pair_a09m310_streamd_frontier.py (md5 94d41c23).
-#The GPU memory of this version does not grow with the number of sink momenta (every changed line is marked MEMORY or SPEED):
-#- the sink phase of a momentum is a product of one factor per lattice axis, so the GPU holds one small phase table per axis (phase_x,
-#  phase_y, phase_z) instead of one array over all momenta of pf_plain_list (pf_phases_plain, 16 bytes per site and momentum), and the
-#  Fourier sums run one axis at a time over the values each axis takes (the momentum grid: every momentum of pf_plain_list is a point of it);
-#- the source gamma is applied on the momentum grid before each case takes the p_f of its pairs: no copy of the open spins for every pair;
-#- the second Wick term of the proton is the first term with the source spins of quarks 1 and 3 exchanged: one site-local contraction less
-#  (faster, the same memory; marked SPEED).
-#Physics, solver, sources, smearings, output names and files are those of the base; the numbers agree with the base's to rounding.
+#What this code computes, its ensemble settings, the memory optimizations and the history of the file: README.txt of this folder.
 
 
 parser = argparse.ArgumentParser()

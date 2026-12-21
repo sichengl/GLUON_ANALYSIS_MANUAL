@@ -44,3 +44,7 @@ local_analysis/final_analysis/gluon_GFF/*
 
 # Local agent instructions
 /AGENTS.md
+
+# READMEs of the memory-optimized 2pt production folders: kept on disk, not tracked (2026-12-21)
+2pt_production/delta/final_production_delta_mem_optimized/**/README.txt
+2pt_production/frontier/final_production_frontier_mem_optimized/**/README.txt
