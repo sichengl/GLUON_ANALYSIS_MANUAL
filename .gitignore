@@ -49,6 +49,10 @@ local_analysis/final_analysis/gluon_GFF/*
 /ITD/
 /demo_r1r2_G5_to_G45.ipynb
 
+# 2pt test folders: kept on disk, not tracked (2026-12-21)
+/2pt_production/p2pcheck/
+/2pt_production/production_speedup_test/
+
 # Local agent instructions
 /AGENTS.md
 
