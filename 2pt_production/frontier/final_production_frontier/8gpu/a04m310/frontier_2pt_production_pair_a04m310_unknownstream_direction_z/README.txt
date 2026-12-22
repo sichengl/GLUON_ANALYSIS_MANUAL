@@ -55,11 +55,17 @@ GAUGE FIXED OFFLINE (2026-12-21, user)
     field as read has theta > 2e-6 is skipped as before. Setup: the gauge path and gauge_fix_note. Before this change: main md5
     4cde0f35, setup md5 0cda7337.
 
+GAUGE FIXING AGAIN IN THE JOB (2026-12-22, user: for safety)
+    After reading the gauge-fixed file the main runs gauge.fixingOVR once more with the gauge_fix_* values of the setup (the field starts at
+    theta ~1e-12, so QUDA stops after a few hundred steps at most), then the theta check and the 2e-6 cut, then HYP. This replaces
+    "instead of calling gauge.fixingOVR" of the GAUGE FIXED OFFLINE note; gauge_fix_note says so in the output.
+    Before: main md5 bf94dd58, setup md5 beb29d92.
+
 FILES (md5, first 8 characters)
-    bf94dd58  2pt_production_pair_a04m310_unknownstream_frontier.py
+    c81cd50a  2pt_production_pair_a04m310_unknownstream_frontier.py
     321a292a  2pt_production_pair_a04m310_unknownstream_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
-    beb29d92  setup_2pt_production_pair_a04m310_unknownstream_frontier.py
+    355c241e  setup_2pt_production_pair_a04m310_unknownstream_frontier.py
 
 HISTORY: the comments of the earlier versions, moved out of the code on 2026-12-18. The line markers PRODUCTION 2026-12-08, NODE TEST,
 SOLVER TEST, CACHE TEST, LEVEL TEST, NU_POST, NOCHECK, SOURCES 2026-12-08, Equal_energy_perp_q (2026-12-08) and DELTA PRODUCTION were removed

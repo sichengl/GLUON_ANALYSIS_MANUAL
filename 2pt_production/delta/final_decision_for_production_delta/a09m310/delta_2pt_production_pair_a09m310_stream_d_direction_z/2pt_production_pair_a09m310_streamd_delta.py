@@ -171,14 +171,18 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
     deviceSynchronize()
     core.getLogger().info(f"READ GAUGE #{cfg}: {perf_counter() - s} secs")
 
-    #COULOMB GAUGE CHECK of the fixed links as read (the file is single precision): the theta and the cut the job used when it fixed the gauge itself
+    #COULOMB GAUGE FIXING of the read links once more, for safety (2026-12-22, user): the file is already fixed (theta ~1e-12), so QUDA stops
+    #after a few hundred steps at most; then the theta and the cut of the job that fixed the gauge itself
     deviceSynchronize()
     s = perf_counter()
+    gauge.fixingOVR(gauge_dir=delta_params.gauge_fix_dir, Nsteps=delta_params.gauge_fix_Nsteps, verbose_interval=delta_params.gauge_fix_verbose_interval,
+                    relax_boost=delta_params.gauge_fix_relax_boost, tolerance=delta_params.gauge_fix_tolerance,
+                    reunit_interval=delta_params.gauge_fix_reunit_interval, stopWtheta=delta_params.gauge_fix_stopWtheta)     # overrelaxation, since QUDA's FFT method runs on one GPU only
     theta = coulomb_gauge_theta(latt_info, gauge)
     deviceSynchronize()
-    core.getLogger().info(f"COULOMB GAUGE THETA (gauge-fixed file): {perf_counter() - s} secs, theta {theta:.3e}")
+    core.getLogger().info(f"COULOMB GAUGE FIXING (of the gauge-fixed file): {perf_counter() - s} secs, theta {theta:.3e}")
     if theta > 2e-6:
-        core.getLogger().info(f"SKIP CFG #{cfg}: the gauge-fixed file has theta {theta:.3e}")
+        core.getLogger().info(f"SKIP CFG #{cfg}: Coulomb gauge fixing stopped at theta {theta:.3e} after {delta_params.gauge_fix_Nsteps} steps")
         continue                                    # theta is an allreduce, so every rank skips the same cfg
 
     #HYP on the gauge-fixed links: HYP is gauge covariant, so the propagators live in the same Coulomb gauge as the smearing

@@ -34,7 +34,7 @@
 #     Fermilab sbatch --time=04:00:00 /project/gluonp0/sicheng/gluon_production/2pt_production/tools/final_production_tools/package_2pt_production_pair_fermilab.sh --version pair --lattice a09 --direction x
 #     (or python3 package_2pt_production_pair.py --cluster delta --version mem_opt --lattice a06 --direction x ...). Options:
 #  --version pair | mem_opt          the 2pt code that made the data: the pair folders, or the memory-optimized ones (mem_opt in their output names)
-#  --lattice a04 | a06 | a09,  --direction x | y | z,  --stream streama | streamd | streame | unknownstream (needed only when RUNS has two streams)
+#  --lattice a04 | a06 | a09,  --direction x | y | z,  --stream streama | streamb | streamc | streamd | streame | unknownstream (needed only when RUNS has several streams)
 #  --q forward:0,0,0 sym:2,0,0 ...   the series to pack, q in units of 2pi/L (see SERIES). Default: forward:0,0,0 sym:2,0,0 sym:-2,0,0 sym:0,2,0 sym:0,-2,0
 #  --particles pion proton           (default both)
 #  --keep_dirac                      keep the proton's open Dirac indices (default: positive-parity projection, described in the projection attribute)
@@ -77,7 +77,10 @@ RUNS = {
                       "streame": {d: run_entry(D, "delta", "a09", "streame", d) for d in "xyz"}},
               "a06": {"streama": {d: run_entry(D, "delta", "a06", "streama", d) for d in "xyz"}},
               "a04": {"unknownstream": {d: run_entry(D, "delta", "a04", "unknownstream", d) for d in "xyz"}}},
-    "frontier": {"a09": {"streamd": {d: run_entry(F, "frontier", "a09", "streamd", d) for d in "xyz"},
+    "frontier": {"a09": {"streama": {d: run_entry(F, "frontier", "a09", "streama", d) for d in "xyz"},
+                         "streamb": {d: run_entry(F, "frontier", "a09", "streamb", d) for d in "xyz"},
+                         "streamc": {d: run_entry(F, "frontier", "a09", "streamc", d) for d in "xyz"},
+                         "streamd": {d: run_entry(F, "frontier", "a09", "streamd", d) for d in "xyz"},
                          "streame": {d: run_entry(F, "frontier", "a09", "streame", d) for d in "xyz"}},
                  "a06": {"streama": {d: run_entry(F, "frontier", "a06", "streama", d) for d in "xyz"}},
                  "a04": {"unknownstream": {d: run_entry(F, "frontier", "a04", "unknownstream", d) for d in "xyz"}}},
@@ -90,7 +93,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--cluster", required=True, choices=["delta", "frontier", "fermilab"])
 parser.add_argument("--version", required=True, choices=["pair", "mem_opt"], help="the 2pt code that made the data: pair, or mem_opt (memory-optimized)")
 parser.add_argument("--lattice", required=True, choices=["a04", "a06", "a09"])
-parser.add_argument("--stream", default=None, help="needed only when RUNS has two streams of the lattice on the cluster")
+parser.add_argument("--stream", default=None, help="needed only when RUNS has several streams of the lattice on the cluster")
 parser.add_argument("--direction", required=True, choices=["x", "y", "z"], help="boost direction of the run")
 parser.add_argument("--q", nargs="+", default=["forward:0,0,0", "sym:2,0,0", "sym:-2,0,0", "sym:0,2,0", "sym:0,-2,0"], help="series to pack: frame:qx,qy,qz or Equal_energy_perp_q:qx,qy,qz:pfx,pfy")
 parser.add_argument("--particles", nargs="+", default=["pion", "proton"], choices=["pion", "proton"])

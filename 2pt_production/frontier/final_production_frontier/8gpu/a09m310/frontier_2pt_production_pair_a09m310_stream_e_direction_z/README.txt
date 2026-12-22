@@ -68,11 +68,17 @@ NU_POST [8, 4, 8] (2026-12-22, user)
     memory, the 11576 correlators equal to 1.4e-6 (solver precision). Output names and everything else unchanged.
     Main before: md5 553369e4.
 
+GAUGE FIXING AGAIN IN THE JOB (2026-12-22, user: for safety)
+    After reading the gauge-fixed file the main runs gauge.fixingOVR once more with the gauge_fix_* values of the setup (the field starts at
+    theta ~1e-12, so QUDA stops after a few hundred steps at most), then the theta check and the 2e-6 cut, then HYP. This replaces
+    "instead of calling gauge.fixingOVR" of the GAUGE FIXED OFFLINE note; gauge_fix_note says so in the output.
+    Before: main md5 d17aef4c, setup md5 d076f149.
+
 FILES (md5, first 8 characters)
-    d17aef4c  2pt_production_pair_a09m310_streame_frontier.py
+    c7f229f9  2pt_production_pair_a09m310_streame_frontier.py
     3541953e  2pt_production_pair_a09m310_streame_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
-    d076f149  setup_2pt_production_pair_a09m310_streame_frontier.py
+    6794e01a  setup_2pt_production_pair_a09m310_streame_frontier.py
 
 HISTORY: the comments of the earlier versions, moved out of the code on 2026-12-18. The line markers PRODUCTION 2026-12-08, NODE TEST,
 SOLVER TEST, CACHE TEST, LEVEL TEST, NU_POST, NOCHECK, SOURCES 2026-12-08, Equal_energy_perp_q (2026-12-08) and DELTA PRODUCTION were removed

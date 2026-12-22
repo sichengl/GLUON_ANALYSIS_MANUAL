@@ -36,11 +36,17 @@ NU_POST [8, 4, 8] (2026-12-22, user)
     memory, the 11576 correlators equal to 1.4e-6 (solver precision). Output names and everything else unchanged.
     Main before: md5 e8db5d8f.
 
+GAUGE FIXING AGAIN IN THE JOB (2026-12-22, user: for safety)
+    After reading the gauge-fixed file the main runs gauge.fixingOVR once more with the gauge_fix_* values of the setup (the field starts at
+    theta ~1e-12, so QUDA stops after a few hundred steps at most), then the theta check and the 2e-6 cut, then HYP. This replaces
+    "instead of calling gauge.fixingOVR" of the GAUGE FIXED OFFLINE note; gauge_fix_note says so in the output.
+    Before: main md5 84b6e526, setup md5 d21c20c2.
+
 FILES (md5, first 8 characters; in brackets the stream e file it was made from)
-    84b6e526  2pt_production_pair_a09m310_streamabc_frontier.py   (553369e4)
+    58dbd987  2pt_production_pair_a09m310_streamabc_frontier.py   (553369e4)
     ef335344  2pt_production_pair_a09m310_streamabc_frontier.sh   (8a4ab542)
     86169bf4  coulomb_smearing_boost_direction.py   (86169bf4)
-    d21c20c2  setup_2pt_production_pair_a09m310_streamabc_frontier.py   (b67d1da0)
+    a15bb9f7  setup_2pt_production_pair_a09m310_streamabc_frontier.py   (b67d1da0)
 
 HISTORY: README.txt of the stream e folder, frontier/final_production_frontier/8gpu/a09m310/frontier_2pt_production_pair_a09m310_stream_e_direction_x
 
