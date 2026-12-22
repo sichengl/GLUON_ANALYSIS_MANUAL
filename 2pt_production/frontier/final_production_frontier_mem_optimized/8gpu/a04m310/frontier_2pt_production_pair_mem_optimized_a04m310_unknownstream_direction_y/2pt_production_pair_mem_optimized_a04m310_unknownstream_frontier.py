@@ -10,7 +10,7 @@ from time import perf_counter
 from cupy.cuda.runtime import deviceSynchronize
 from tqdm import tqdm
 from coulomb_smearing_boost_direction import coulomb_boosted_source, coulomb_boosted_sink, coulomb_gauge_theta      # in this folder: tools/coulomb_smearing.py + boost_direction
-from pt2_comm_tools_pair import make_eps, release_cupy_cache, log_gpu_memory      # tools/pt2_comm_tools_pair.py, copied into the run folder by the job script
+from pt2_comm_tools_pair import make_eps, release_cupy_cache, log_gpu_memory      # tools/final_production_tools/pt2_comm_tools_pair.py, copied into the run folder by the job script
 from setup_2pt_production_pair_a04m310_unknownstream_frontier import *      # delta_params (the TwoPtParams of this run, with the pairs of every case), cfg list, smearing, notes, paths
 
 import sys, traceback

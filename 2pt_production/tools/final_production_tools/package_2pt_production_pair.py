@@ -28,10 +28,10 @@
 #  3. the numbers it packs are finite and no t_src is all zero (checked while reading)
 #Every cfg not packed is printed with the reason. A leftover parts/ next to the complete files (job stopped between the merge and the cleanup) is a note only.
 #
-#Run: Delta    sbatch --time=04:00:00 /projects/biqz/sliu54/GLUON_ANALYSIS_MANUAL/2pt_production/tools/package_2pt_production_pair_delta.sh --lattice a06 --direction x
+#Run: Delta    sbatch --time=04:00:00 /projects/biqz/sliu54/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_delta.sh --lattice a06 --direction x
 #     Frontier data: on RIKER (Riker shell, from the folder that should hold the log, after mkdir -p logs):
-#              sbatch --time=04:00:00 /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/tools/package_2pt_production_pair_riker.sh --lattice a09 --stream streamd --direction x
-#     Fermilab sbatch --time=04:00:00 /project/gluonp0/sicheng/gluon_production/2pt_production/tools/package_2pt_production_pair_fermilab.sh --lattice a09 --direction x
+#              sbatch --time=04:00:00 /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_riker.sh --lattice a09 --stream streamd --direction x
+#     Fermilab sbatch --time=04:00:00 /project/gluonp0/sicheng/gluon_production/2pt_production/tools/final_production_tools/package_2pt_production_pair_fermilab.sh --lattice a09 --direction x
 #     (or python3 package_2pt_production_pair.py --cluster delta --lattice a06 --direction x ...). Options:
 #  --lattice a04 | a06 | a09,  --direction x | y | z,  --stream streama | streamd | streame | unknownstream (needed only when RUNS has two streams)
 #  --q forward:0,0,0 sym:2,0,0 ...   the series to pack, q in units of 2pi/L (see SERIES). Default: forward:0,0,0 sym:2,0,0 sym:-2,0,0 sym:0,2,0 sym:0,-2,0

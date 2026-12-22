@@ -18,7 +18,7 @@ SCRIPT=2pt_production_pair_mem_optimized_a09m310_streamd_frontier.py
 SETUP=setup_2pt_production_pair_a09m310_streamd_frontier.py
 SUBMIT=2pt_production_pair_mem_optimized_a09m310_streamd_frontier.sh          # name of this file, used for its copy in the run folder
 SMEAR=coulomb_smearing_boost_direction.py      # in this folder: the copy of 2pt_production/tools/coulomb_smearing.py with the boost_direction argument
-COMM=../../../../../tools/pt2_comm_tools_pair.py       # the shared TwoPtParams class, imported by the setup (only copy, in 2pt_production/tools)
+COMM=../../../../../tools/final_production_tools/pt2_comm_tools_pair.py       # the shared TwoPtParams class, imported by the setup (only copy, in 2pt_production/tools/final_production_tools)
 
 # no default batch: a forgotten ICFG_START would silently rerun batch 0
 [ -n "$ICFG_START" ] || { echo "set ICFG_START, e.g. ICFG_START=0 sbatch $SUBMIT"; exit 1; }

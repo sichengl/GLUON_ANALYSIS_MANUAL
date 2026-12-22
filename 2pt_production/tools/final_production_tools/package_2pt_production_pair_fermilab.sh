@@ -11,8 +11,8 @@
 #SBATCH -J pack_2pt_pair
 #SBATCH -o package_2pt_production_pair_fermilab_%j.out
 #SBATCH -e package_2pt_production_pair_fermilab_%j.out
-# Runs tools/package_2pt_production_pair.py --cluster fermilab (the pair-layout runs) with the arguments written after the script name (see its header), e.g.
-#     sbatch --time=04:00:00 /project/gluonp0/sicheng/gluon_production/2pt_production/tools/package_2pt_production_pair_fermilab.sh --lattice a09 --direction x
+# Runs tools/final_production_tools/package_2pt_production_pair.py --cluster fermilab (the pair-layout runs) with the arguments written after the script name (see its header), e.g.
+#     sbatch --time=04:00:00 /project/gluonp0/sicheng/gluon_production/2pt_production/tools/final_production_tools/package_2pt_production_pair_fermilab.sh --lattice a09 --direction x
 # n_workers = 16 reader processes on one lq2_gpu node; the GPU is not used, it is requested only because lq2_gpu is a GPU partition. The log
 # package_2pt_production_pair_fermilab_<jobid>.out goes to the folder sbatch is run from. Header and environment of
 # fermilab/old_production_code/fermilab_directionxyz/fermilab_package_byq_opt.sh.
@@ -25,4 +25,4 @@ source ~/miniforge3/etc/profile.d/conda.sh
 conda activate pyquda
 
 stamp() { while read line; do echo "$(date +%T) $line"; done; }     # clock time in front of every printed line
-time (python3 -u /project/gluonp0/sicheng/gluon_production/2pt_production/tools/package_2pt_production_pair.py --cluster fermilab "$@" 2>&1 | stamp)
+time (python3 -u /project/gluonp0/sicheng/gluon_production/2pt_production/tools/final_production_tools/package_2pt_production_pair.py --cluster fermilab "$@" 2>&1 | stamp)

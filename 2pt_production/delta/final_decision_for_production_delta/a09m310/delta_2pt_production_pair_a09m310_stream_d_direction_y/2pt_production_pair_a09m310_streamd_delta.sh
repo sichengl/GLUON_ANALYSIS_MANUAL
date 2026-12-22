@@ -25,7 +25,7 @@ SCRIPT=2pt_production_pair_a09m310_streamd_delta.py
 SETUP=setup_2pt_production_pair_a09m310_streamd_delta.py
 SUBMIT=2pt_production_pair_a09m310_streamd_delta.sh               # name of this file, used for its copy in the run folder
 SMEAR=coulomb_smearing_boost_direction.py      # in this folder: the copy of 2pt_production/tools/coulomb_smearing.py with the boost_direction argument
-COMM=../../../../tools/pt2_comm_tools_pair.py          # the shared TwoPtParams class, imported by the setup (only copy, in 2pt_production/tools, four levels up from this folder)
+COMM=../../../../tools/final_production_tools/pt2_comm_tools_pair.py          # the shared TwoPtParams class, imported by the setup (only copy, in 2pt_production/tools/final_production_tools, four levels up from this folder)
 
 # fail fast if a file the script imports is missing
 for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM"; do

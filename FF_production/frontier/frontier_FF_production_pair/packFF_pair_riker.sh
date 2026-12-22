@@ -12,6 +12,7 @@
 #     mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh      (q_list at the top of the packer)
 #     mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh --q 0,0,0 -2,0,0 2,-1,-2      (these q)
 #     mkdir -p logs && ENSEMBLE=a09m310 STREAM=e BOOST_DIRECTION=z SMEAR=hyp sbatch --time=02:00:00 packFF_pair_riker.sh --q all      (every q of the files)
+# Smearing levels: level_list at the top of the packer (HYP 4 .. 8; flow 10, 15, .. 40), or --levels 0 4 8, or --levels all.
 # Python: the Riker venv /ccs/home/$USER/riker_pack_venv (numpy + h5py), as tools/package_2pt_production_pair_riker.sh. One reader process.
 set -o pipefail                    # a python failure fails the job (sacct FAILED)
 [[ $(hostname) == riker* ]] || { echo "this node is $(hostname), not Riker: submit this script on riker.olcf.ornl.gov"; exit 1; }

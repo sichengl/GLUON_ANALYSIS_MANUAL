@@ -1,6 +1,6 @@
 import os
 import numpy as np
-from pt2_comm_tools_pair import TwoPtParams      # tools/pt2_comm_tools_pair.py, copied into the run folder by the job script
+from pt2_comm_tools_pair import TwoPtParams      # tools/final_production_tools/pt2_comm_tools_pair.py, copied into the run folder by the job script
 
 
 #======== parameters of the 2pt run, kept in the class; those not set here keep the defaults of TwoPtParams ========

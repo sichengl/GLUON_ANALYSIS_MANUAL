@@ -5,7 +5,7 @@ THE CODE
     setup     setup_2pt_production_pair_a06m310_streama_frontier.py
     job       2pt_production_pair_a06m310_streama_frontier.sh
     smearing  coulomb_smearing_boost_direction.py: byte copy of the base's
-    tools     2pt_production/tools/pt2_comm_tools_pair.py (md5 03b5a15b), copied into the run folder by the job script
+    tools     2pt_production/tools/final_production_tools/pt2_comm_tools_pair.py (md5 03b5a15b), copied into the run folder by the job script
     base      frontier/old_production_code/8gpu/a06m310/frontier_2pt_production_a06m310_stream_a_direction_y
     changed   every case is a list of (p_f, p_i) pairs, written directly in the setup (no q lists). The main does one Fourier sum over the
               union of all p_f and p_i (pf_plain_list, 275 momenta), takes each pair's p_f column by index, and averages over the spatial
@@ -45,7 +45,7 @@ CHECKED WITHOUT A GPU (2026-12-18)
 NOT CHECKED
     anything on a GPU: GPU memory (the sink phases grow from 99 to 275 momenta), the time per source (more momenta in the Fourier sum),
     the merge time on the cluster file system (one small write per pair, t_src, particle and pt2), whether the walltime and cfgs per task
-    still fit. Packer and storage check of this layout: tools/package_2pt_production_pair.py and tools/check_2pt_storage_pair.py (tested on
+    still fit. Packer and storage check of this layout: tools/final_production_tools/package_2pt_production_pair.py and tools/final_production_tools/check_2pt_storage_pair.py (tested on
     the CPU mock output: the packs equal the old packer's for the old series, and the pair groups for the new ones).
 
 FILES (md5, first 8 characters)
@@ -137,7 +137,7 @@ from the remaining comments; the explanations after them stay in the code.
 # changed (lines marked PRODUCTION 2026-12-08): the file names, -J, the log and run-folder names, the tools copy pt2_comm_tools_Equal_energy_perp_q.py,
 # and the direction: only BOOST_DIRECTION=y (comments above updated to this folder on 2026-12-08).
 
---- tools: header of tools/pt2_comm_tools_pairs.py (the checked scratch version of tools/pt2_comm_tools_pair.py) ---
+--- tools: header of tools/pt2_comm_tools_pairs.py (the checked scratch version of tools/final_production_tools/pt2_comm_tools_pair.py) ---
 #PAIRS (2026-12-18): renamed copy of tools/pt2_comm_tools_Equal_energy_perp_q.py (md5 830382e3). Every case is a list of (p_f, p_i) pairs (self.pairs):
 #__init__ and make_run_parameters hold the pairs instead of the q lists, and the three container methods make one container per case in a loop
 #(axis pair instead of q, pz). Lines marked PAIRS 2026-12-18. Nothing else changed.
