@@ -9,7 +9,7 @@
 
 # 2pt production with (p_f, p_i) pairs, memory-optimized version: a06m310 stream a, boost direction y, on Frontier. Runs 2pt_production_pair_mem_optimized_a06m310_streama_frontier.py with setup_2pt_production_pair_a06m310_streama_frontier.py.
 # Submit from this folder:  mkdir -p logs && BOOST_DIRECTION=y ICFG_START=0 sbatch --time=12:00:00 -N <cfgs> 2pt_production_pair_mem_optimized_a06m310_streama_frontier.sh      (a second job with --dependency=afterany:<first job id> finishes the cfgs)
-# Only BOOST_DIRECTION=y is accepted. Output: current_dir of the setup, /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a06m310_final_production_pair_972src_streama_frontier_direction_y
+# Only BOOST_DIRECTION=y is accepted. Output: current_dir of the setup, /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a06m310_final_production_pair_mem_opt_972src_streama_frontier_direction_y
 # README.txt: what is computed, the output size, what is checked, and the comments of the earlier versions of this script (times, batches, history).
 
 cd $SLURM_SUBMIT_DIR

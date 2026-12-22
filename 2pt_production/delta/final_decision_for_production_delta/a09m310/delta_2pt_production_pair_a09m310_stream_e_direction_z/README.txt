@@ -49,11 +49,18 @@ NOT CHECKED
     still fit. Packer and storage check of this layout: tools/final_production_tools/package_2pt_production_pair.py and tools/final_production_tools/check_2pt_storage_pair.py (tested on
     the CPU mock output: the packs equal the old packer's for the old series, and the pair groups for the new ones).
 
+GAUGE FIXED OFFLINE (2026-12-21, user)
+    The main reads the Coulomb-gauge-fixed MILC file of /work/hdd/biqz/MILC/<ensemble>/gauge_<stream>_coulomb instead of calling
+    gauge.fixingOVR. The files are made on Frontier by 2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix at the gauge_fix_*
+    values of this setup and copied to Delta. A cfg without a fixed file (held back by the gauge fixing) is skipped; a cfg whose
+    field as read has theta > 2e-6 is skipped as before. Setup: the gauge path and gauge_fix_note. Before this change: main md5
+    62040036, setup md5 79776f0b.
+
 FILES (md5, first 8 characters)
-    4cbf9912  2pt_production_pair_a09m310_streame_delta.py
-    58f4d1e4  2pt_production_pair_a09m310_streame_delta.sh
+    c5012d1d  2pt_production_pair_a09m310_streame_delta.py
+    c9ce7940  2pt_production_pair_a09m310_streame_delta.sh
     86169bf4  coulomb_smearing_boost_direction.py
-    20274c21  setup_2pt_production_pair_a09m310_streame_delta.py
+    23a7652d  setup_2pt_production_pair_a09m310_streame_delta.py
 
 HISTORY: the comments of the earlier versions, moved out of the code on 2026-12-18. The line markers PRODUCTION 2026-12-08, NODE TEST,
 SOLVER TEST, CACHE TEST, LEVEL TEST, NU_POST, NOCHECK, SOURCES 2026-12-08, Equal_energy_perp_q (2026-12-08) and DELTA PRODUCTION were removed

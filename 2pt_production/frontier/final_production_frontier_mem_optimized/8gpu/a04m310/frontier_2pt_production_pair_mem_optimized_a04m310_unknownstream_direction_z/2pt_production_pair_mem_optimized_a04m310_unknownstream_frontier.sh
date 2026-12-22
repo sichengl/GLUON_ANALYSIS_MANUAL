@@ -9,7 +9,7 @@
 
 # 2pt production with (p_f, p_i) pairs, memory-optimized version: a04m310 unknown stream, boost direction z, on Frontier. Runs 2pt_production_pair_mem_optimized_a04m310_unknownstream_frontier.py with setup_2pt_production_pair_a04m310_unknownstream_frontier.py.
 # Submit from this folder:  mkdir -p logs && BOOST_DIRECTION=z ICFG_START=0 sbatch --time=12:00:00 -N <4 x cfgs> 2pt_production_pair_mem_optimized_a04m310_unknownstream_frontier.sh      (a second job with --dependency=afterany:<first job id> finishes the cfgs)
-# Only BOOST_DIRECTION=z is accepted. Output: current_dir of the setup, /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a04m310_final_production_pair_3072src_unknownstream_frontier_direction_z
+# Only BOOST_DIRECTION=z is accepted. Output: current_dir of the setup, /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a04m310_final_production_pair_mem_opt_3072src_unknownstream_frontier_direction_z
 # README.txt: what is computed, the output size, what is checked, and the comments of the earlier versions of this script (times, batches, history).
 
 cd $SLURM_SUBMIT_DIR

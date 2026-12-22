@@ -28,11 +28,12 @@
 #  3. the numbers it packs are finite and no t_src is all zero (checked while reading)
 #Every cfg not packed is printed with the reason. A leftover parts/ next to the complete files (job stopped between the merge and the cleanup) is a note only.
 #
-#Run: Delta    sbatch --time=04:00:00 /projects/biqz/sliu54/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_delta.sh --lattice a06 --direction x
+#Run: Delta    sbatch --time=04:00:00 /projects/biqz/sliu54/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_delta.sh --version mem_opt --lattice a06 --direction x
 #     Frontier data: on RIKER (Riker shell, from the folder that should hold the log, after mkdir -p logs):
-#              sbatch --time=04:00:00 /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_riker.sh --lattice a09 --stream streamd --direction x
-#     Fermilab sbatch --time=04:00:00 /project/gluonp0/sicheng/gluon_production/2pt_production/tools/final_production_tools/package_2pt_production_pair_fermilab.sh --lattice a09 --direction x
-#     (or python3 package_2pt_production_pair.py --cluster delta --lattice a06 --direction x ...). Options:
+#              sbatch --time=04:00:00 /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_riker.sh --version mem_opt --lattice a09 --stream streamd --direction x
+#     Fermilab sbatch --time=04:00:00 /project/gluonp0/sicheng/gluon_production/2pt_production/tools/final_production_tools/package_2pt_production_pair_fermilab.sh --version pair --lattice a09 --direction x
+#     (or python3 package_2pt_production_pair.py --cluster delta --version mem_opt --lattice a06 --direction x ...). Options:
+#  --version pair | mem_opt          the 2pt code that made the data: the pair folders, or the memory-optimized ones (mem_opt in their output names)
 #  --lattice a04 | a06 | a09,  --direction x | y | z,  --stream streama | streamd | streame | unknownstream (needed only when RUNS has two streams)
 #  --q forward:0,0,0 sym:2,0,0 ...   the series to pack, q in units of 2pi/L (see SERIES). Default: forward:0,0,0 sym:2,0,0 sym:-2,0,0 sym:0,2,0 sym:0,-2,0
 #  --particles pion proton           (default both)
@@ -48,7 +49,7 @@ import numpy as np
 import h5py
 
 
-#======== the runs: RUNS[cluster][lattice][stream][direction] = folder of the per-cfg files (the gevp_dir of the job), output folder ========
+#======== the runs: RUNS[cluster][lattice][stream][direction][version] = folder of the per-cfg files (the gevp_dir of the job), output folder ========
 #pt2_dir = <current_dir of the setup>/<smear_tag of the setup>_direction_<d>_GEVP_sepq_<n_src>src_phyp_fb_tsep<tsep_max>, as the main builds it.
 #Edit an entry when a setup changes its current_dir or smear_tag (a04: the mass is in the name).
 CASES = ["forward", "sym_0xi", "sym_non0xi", "asy_0xi", "asy_non0xi", "Equal_energy_perp_q", "plain"]     # 14 per-cfg files: these cases x pion, proton
@@ -62,9 +63,13 @@ SRC = {"a09": (3072, 20, "a09m310", A09), "a06": (972, 30, "a06m310", A06), "a04
 
 
 def run_entry(root, cluster, lattice, stream, d):
+    #the folders of both versions of the 2pt code: entry["pair"] and entry["mem_opt"] (the same names with mem_opt_ in them)
     n_src, tsep, ens, tag = SRC[lattice]
-    return dict(pt2_dir=f"{root}/{ens}_final_production_pair_{n_src}src_{stream}_{cluster}_direction_{d}/{ens}_{stream}_{cluster}_{tag}_direction_{d}_GEVP_sepq_{n_src}src_phyp_fb_tsep{tsep}",
-                save_dir=f"{root}/packed/{ens}_final_production_pair_byq_{stream}_{cluster}_direction_{d}")
+    entry = {}
+    for version, v in [("pair", ""), ("mem_opt", "mem_opt_")]:
+        entry[version] = dict(pt2_dir=f"{root}/{ens}_final_production_pair_{v}{n_src}src_{stream}_{cluster}_direction_{d}/{ens}_{v}{stream}_{cluster}_{tag}_direction_{d}_GEVP_sepq_{n_src}src_phyp_fb_tsep{tsep}",
+                              save_dir=f"{root}/packed/{ens}_final_production_pair_{v}byq_{stream}_{cluster}_direction_{d}")
+    return entry
 
 
 RUNS = {
@@ -83,6 +88,7 @@ n_workers = 16                     # worker processes reading cfgs in parallel (
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--cluster", required=True, choices=["delta", "frontier", "fermilab"])
+parser.add_argument("--version", required=True, choices=["pair", "mem_opt"], help="the 2pt code that made the data: pair, or mem_opt (memory-optimized)")
 parser.add_argument("--lattice", required=True, choices=["a04", "a06", "a09"])
 parser.add_argument("--stream", default=None, help="needed only when RUNS has two streams of the lattice on the cluster")
 parser.add_argument("--direction", required=True, choices=["x", "y", "z"], help="boost direction of the run")
@@ -101,7 +107,7 @@ else:
     assert args.stream in runs, f"--stream {args.stream}: {args.cluster} has the {args.lattice} streams {list(runs)}"
     stream = args.stream
 assert args.direction in runs[stream], f"--direction {args.direction}: {args.cluster} {args.lattice} {stream} has the directions {list(runs[stream])}"
-run = runs[stream][args.direction]
+run = runs[stream][args.direction][args.version]
 pt2_dir, save_dir, boost_direction, all_cases = run["pt2_dir"], run["save_dir"], args.direction, CASES
 particle_list = [particle for particle in ["pion", "proton"] if particle in args.particles]
 project_proton = not args.keep_dirac
@@ -116,10 +122,11 @@ for item in args.q:
 #smear_tag (with _direction_<x, y or z>), number of sources and tsep_max from the folder name: the job script builds it as <tag>_GEVP_sepq_<n_src>src_phyp_fb_tsep<tsep_max>
 match = re.fullmatch(r"(.+)_GEVP_sepq_(\d+)src_phyp_fb_tsep(\d+)", os.path.basename(pt2_dir))
 assert match, f"{pt2_dir}: the folder name is not <smear_tag>_GEVP_sepq_<n_src>src_phyp_fb_tsep<tsep_max>"
+assert os.path.isdir(pt2_dir), f"no {args.version} data of this run: {pt2_dir} does not exist"
 smear_tag, n_src, tsep_max = match.group(1), int(match.group(2)), int(match.group(3))
 assert smear_tag.endswith(f"_smear_direction_{boost_direction}"), f"smear_tag {smear_tag}: expected the tag of a direction-{boost_direction} run"
-#the packed names carry ensemble, stream, cluster and direction: the old a09 x runs have no cluster in smear_tag, so it is put in after the stream
-head = f"{args.lattice}m310_{stream}_"
+#the packed names carry ensemble, version (mem_opt), stream, cluster and direction: the old a09 x runs have no cluster in smear_tag, so it is put in after the stream
+head = f"{args.lattice}m310_{stream}_" if args.version == "pair" else f"{args.lattice}m310_mem_opt_{stream}_"
 assert smear_tag.startswith(head), f"smear_tag {smear_tag}: expected it to start with {head}"
 pack_tag = smear_tag if smear_tag.startswith(f"{head}{args.cluster}_") else smear_tag.replace(head, f"{head}{args.cluster}_", 1)
 frame_cases = {"forward": ["forward"], "sym": ["sym_0xi", "sym_non0xi"], "asy": ["asy_0xi", "asy_non0xi"], "asy_swap": ["asy_0xi", "asy_non0xi"],
@@ -188,7 +195,7 @@ for cfg in on_disk:
         finished.append(cfg)
     except Exception as err:
         not_packed[cfg] = f"damaged or different: {type(err).__name__}: {err}"
-print(f"run {args.cluster} {args.lattice} {stream} direction {boost_direction}: {pt2_dir}")
+print(f"run {args.cluster} {args.version} {args.lattice} {stream} direction {boost_direction}: {pt2_dir}")
 print(f"cases {all_cases} ({n_files} files per finished cfg, one group per pair); packed names start 2pt_{pack_tag}; output folder {save_dir}")
 print(f"{len(cfg_folders)} cfg folders, {len(finished)} finished: {finished}")
 for cfg in sorted(not_packed):

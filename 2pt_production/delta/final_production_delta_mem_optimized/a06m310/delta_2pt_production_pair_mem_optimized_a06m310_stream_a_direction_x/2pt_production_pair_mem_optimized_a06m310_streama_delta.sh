@@ -15,7 +15,7 @@
 
 # 2pt production with (p_f, p_i) pairs, memory-optimized version: a06m310 stream a, boost direction x, on Delta. Runs 2pt_production_pair_mem_optimized_a06m310_streama_delta.py with setup_2pt_production_pair_a06m310_streama_delta.py.
 # Submit from this folder:  mkdir -p logs && BOOST_DIRECTION=x sbatch --time=12:00:00 --array=<first>-<last> 2pt_production_pair_mem_optimized_a06m310_streama_delta.sh      (first test: --array=0)
-# Only BOOST_DIRECTION=x is accepted. Output: current_dir of the setup, /work/hdd/biqz/sliu54/2pt_production/a06m310_final_production_pair_972src_streama_delta_direction_x
+# Only BOOST_DIRECTION=x is accepted. Output: current_dir of the setup, /work/hdd/biqz/sliu54/2pt_production/a06m310_final_production_pair_mem_opt_972src_streama_delta_direction_x
 # README.txt: what is computed, the output size, what is checked, and the comments of the earlier versions of this script (times, batches, history).
 
 cd "$SLURM_SUBMIT_DIR"

@@ -11,7 +11,7 @@
 #SBATCH -o package_2pt_production_pair_%j.out
 #SBATCH -e package_2pt_production_pair_%j.out
 # Runs tools/final_production_tools/package_2pt_production_pair.py --cluster delta (the pair-layout runs) with the arguments written after the script name (see its header), e.g.
-#     sbatch --time=04:00:00 /projects/biqz/sliu54/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_delta.sh --lattice a06 --direction x --ncfg 10
+#     sbatch --time=04:00:00 /projects/biqz/sliu54/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_delta.sh --version mem_opt --lattice a06 --direction x --ncfg 10
 # Renamed copy of package_2pt_production_delta.sh; changed: the packer's name, -J and the log name.
 # The log package_2pt_production_pair_<jobid>.out goes to the folder sbatch is run from. n_workers = 16 reader processes on one GPU share of a
 # gpuA40x4 node; the GPU is not used, it is requested only because the account is a GPU allocation.

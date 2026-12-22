@@ -11,7 +11,7 @@
 # mounts /lustre/orion), with the arguments written after the script name (see the header of package_2pt_production_pair.py). In a Riker shell
 # (ssh riker.olcf.ornl.gov), from the folder that should hold the log:
 #     mkdir -p logs
-#     sbatch --time=04:00:00 /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_riker.sh --lattice a09 --stream streamd --direction y
+#     sbatch --time=04:00:00 /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/tools/final_production_tools/package_2pt_production_pair_riker.sh --version mem_opt --lattice a09 --stream streamd --direction y
 # Python: the Riker venv /ccs/home/$USER/riker_pack_venv (numpy + h5py), made by 2pt_production/riker/a09m310/riker_pack_a09m310_direction_x/setup_riker_pack_venv.sh.
 # Resources as pack_a09m310_direction_x_riker.sh: one whole node (--exclusive, no --mem=0), n_workers = 16 reader processes.
 # Cost: 128 cores = 1 Riker node-hour per hour of the job (lgt132 has 1000).

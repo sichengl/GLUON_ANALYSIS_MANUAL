@@ -49,11 +49,24 @@ NOT CHECKED
     still fit. Packer and storage check of this layout: tools/final_production_tools/package_2pt_production_pair.py and tools/final_production_tools/check_2pt_storage_pair.py (tested on
     the CPU mock output: the packs equal the old packer's for the old series, and the pair groups for the new ones).
 
+GAUGE FIXED OFFLINE (2026-12-21, user)
+    The main reads the Coulomb-gauge-fixed MILC file of /lustre/orion/lgt132/world-shared/DATA/MILC/<ensemble>/gauge_<stream>_coulomb instead of calling
+    gauge.fixingOVR. The files are made on Frontier by 2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix at the gauge_fix_*
+    values of this setup. A cfg without a fixed file (held back by the gauge fixing) is skipped; a cfg whose
+    field as read has theta > 2e-6 is skipped as before. Setup: the gauge path and gauge_fix_note. Before this change: main md5
+    c3f6158d, setup md5 92492955.
+
+CFG LIST FROM THE GAUGE-FIXED FILES (2026-12-21, user)
+    cfg_list = every complete gauge-fixed file of gauge_d_coulomb (size check), sorted, instead of the fixed 204, 210, ..., 4998 (800).
+    Positions now count the files that exist (Frontier listing 2026-12-21: stream d 832 raw files, cfg 6..4998; stream e 805, cfg 12..4998),
+    so fix a stream before its 2pt jobs and size the last job from the count. cfg_first stays 204: every cfg from 204 on keeps its source
+    positions; the cfgs below 204 continue the pattern backwards. Setup before: md5 33c3386e.
+
 FILES (md5, first 8 characters)
-    94d41c23  2pt_production_pair_a09m310_streamd_frontier.py
-    dcfa649c  2pt_production_pair_a09m310_streamd_frontier.sh
+    52d06e4f  2pt_production_pair_a09m310_streamd_frontier.py
+    d21ee08d  2pt_production_pair_a09m310_streamd_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
-    fda681a8  setup_2pt_production_pair_a09m310_streamd_frontier.py
+    0ea3d99f  setup_2pt_production_pair_a09m310_streamd_frontier.py
 
 HISTORY: the comments of the earlier versions, moved out of the code on 2026-12-18. The line markers PRODUCTION 2026-12-08, NODE TEST,
 SOLVER TEST, CACHE TEST, LEVEL TEST, NU_POST, NOCHECK, SOURCES 2026-12-08, Equal_energy_perp_q (2026-12-08) and DELTA PRODUCTION were removed

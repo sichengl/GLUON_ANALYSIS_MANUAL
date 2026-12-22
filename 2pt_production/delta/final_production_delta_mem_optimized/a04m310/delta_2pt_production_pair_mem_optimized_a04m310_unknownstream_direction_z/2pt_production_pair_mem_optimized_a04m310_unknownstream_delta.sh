@@ -15,7 +15,7 @@
 
 # 2pt production with (p_f, p_i) pairs, memory-optimized version: a04m310 unknown stream, boost direction z, on Delta. Runs 2pt_production_pair_mem_optimized_a04m310_unknownstream_delta.py with setup_2pt_production_pair_a04m310_unknownstream_delta.py.
 # Submit from this folder:  mkdir -p logs && BOOST_DIRECTION=z sbatch --time=40:00:00 --array=<first>-<last> 2pt_production_pair_mem_optimized_a04m310_unknownstream_delta.sh      (first test: --array=0)
-# Only BOOST_DIRECTION=z is accepted. Output: current_dir of the setup, /work/hdd/biqz/sliu54/2pt_production/a04m310_final_production_pair_3072src_unknownstream_delta_direction_z
+# Only BOOST_DIRECTION=z is accepted. Output: current_dir of the setup, /work/hdd/biqz/sliu54/2pt_production/a04m310_final_production_pair_mem_opt_3072src_unknownstream_delta_direction_z
 # README.txt: what is computed, the output size, what is checked, and the comments of the earlier versions of this script (times, batches, history).
 
 cd "$SLURM_SUBMIT_DIR"

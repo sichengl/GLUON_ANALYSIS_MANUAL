@@ -1,3 +1,4 @@
+import os
 import numpy as np
 from pt2_comm_tools_pair import TwoPtParams      # tools/final_production_tools/pt2_comm_tools_pair.py, copied into the run folder by the job script
 
@@ -149,7 +150,19 @@ delta_params.fb_index = {"pt2_forward": forward_index, "pt2_backward": backward_
 
 
 #======== cfgs, smearing operators and momentum tables (not in the class) ========
-cfg_list = np.arange(delta_params.cfg_first, delta_params.cfg_first + 800 * delta_params.cfg_step, delta_params.cfg_step)    # stream e 204, 210, ..., 4998
+#the cfgs of stream e (2026-12-21, user): every complete gauge-fixed file <gauge_file_prefix>.<N> (MILC single precision links + 96-byte
+#header), in increasing order; a cfg the gauge fixing held back, a missing cfg and a .tmp file are not listed. Before: the fixed list 204, 210,
+#..., 4998 (800 cfgs). cfg_first stays 204, so every cfg from 204 on keeps its source positions; the cfgs below 204 continue the pattern backwards.
+gauge_file_prefix = "/lustre/orion/lgt132/world-shared/DATA/MILC/a09m310/gauge_e_coulomb/l3296f211b630m0074m037m440e"     # stream e, Coulomb-gauge fixed (GAUGE FIXED OFFLINE)
+gauge_dir, gauge_name = os.path.split(gauge_file_prefix)
+gauge_file_bytes = delta_params.GLs**3 * delta_params.GLt * 4 * 18 * 4 + 96
+cfg_numbers = []
+if os.path.isdir(gauge_dir):
+    for name in os.listdir(gauge_dir):
+        head, dot, tail = name.rpartition(".")
+        if head == gauge_name and tail.isdigit() and os.path.getsize(f"{gauge_dir}/{name}") == gauge_file_bytes:
+            cfg_numbers.append(int(tail))
+cfg_list = np.array(sorted(cfg_numbers), dtype=int)
 cfg_measure_spacing = 1
 src_phase_sign = -1
 n_spatial_src = len(delta_params.x_base) * len(delta_params.y_base) * len(delta_params.z_base)
@@ -166,7 +179,9 @@ smearing_note = ("boosted Gaussian in Coulomb gauge, no gauge links: K(d) = exp(
 gauge_fix_note = (f"Coulomb gauge fixing of the unsmeared links by overrelaxation, fixingOVR(gauge_dir={delta_params.gauge_fix_dir}, "
                   f"Nsteps={delta_params.gauge_fix_Nsteps}, verbose_interval={delta_params.gauge_fix_verbose_interval}, "
                   f"relax_boost={delta_params.gauge_fix_relax_boost}, tolerance={delta_params.gauge_fix_tolerance}, "
-                  f"reunit_interval={delta_params.gauge_fix_reunit_interval}, stopWtheta={delta_params.gauge_fix_stopWtheta}), before HYP")
+                  f"reunit_interval={delta_params.gauge_fix_reunit_interval}, stopWtheta={delta_params.gauge_fix_stopWtheta}), done offline on Frontier by "
+                  "2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix and read from its MILC file (single precision) in "
+                  "<ensemble>/gauge_<stream>_coulomb; theta of the field as read <= 2e-6; before HYP")
 momentum_note = ("sink phase exp(-2 pi i p.(x - x_src)/L) (conjugate of PyQUDA MomentumPhase): the pair names and pf_list give the physical sink "
                  "momentum p_f of every pair (pf_list; each pair is the group pf_<x>_<y>_<z>_pi_<x>_<y>_<z>); the quarks are boosted toward physical +z, so +pz has the best overlap")
 source_note = (f"spatial sources contracted: for every t_src, mean over the {n_spatial_src} positions x_src_list x y_src_list x z_src_list, weighted by "
@@ -183,4 +198,4 @@ transfer_note = ("P_f = P_i + q (physical momenta, equal to the labels): source 
 #======== path definitions ========
 current_dir = f"/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a09m310_final_production_pair_3072src_{stream}_{cluster}_direction_z"      # only the direction-z production writes here: the job script refuses other directions
 quda_resource_path = "/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/.cache/quda_final_8gcd"      # its own tuning cache: other GCD counts tune other kernels
-gauge_file_prefix = "/lustre/orion/lgt132/world-shared/DATA/MILC/a09m310/gauge/l3296f211b630m0074m037m440e"     # stream e
+#gauge_file_prefix: set with the cfg list above
