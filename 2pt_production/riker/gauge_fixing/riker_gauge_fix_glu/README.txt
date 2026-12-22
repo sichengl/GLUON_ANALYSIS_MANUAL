@@ -75,6 +75,6 @@ NOT CHECKED
     a06m310 and a04m310 at their real size.
 
 FILES (md5, first 8 characters)
-    dc7d115f  gauge_fix_glu_riker.py
+    27bc11d3  gauge_fix_glu_riker.py
     3f1d057a  setup_gauge_fix_glu_riker.py
     b9dae91e  gauge_fix_glu_riker.sh

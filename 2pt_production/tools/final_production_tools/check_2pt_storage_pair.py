@@ -78,7 +78,7 @@ def check_h5(path):
     problems, blocks = [], []
     try:
         with h5py.File(path, "r", locking=False) as f:
-            names = []
+            names = ["/"]                                       # "/" is the file itself, where the notes are; visit() leaves it out
             f.visit(names.append)
             for name in names:
                 for key in f[name].attrs:
@@ -150,6 +150,7 @@ def check_file(path):
                 zeros, nonfinite, nbytes = zeros + z, nonfinite + nf, nbytes + nb
                 t_zero |= tz
                 if ended:
+                    problems.append("short read")
                     break
         finally:
             os.close(fd)

@@ -372,7 +372,7 @@ common_attrs = {
     "gamma_list": pion_attrs["gamma_list"],
     "smearing": pion_attrs["smearing"] + f". Packed smearing axes: smear_sink, smear_source = 0 .. {n_smear - 1}, rows of the smear_list dataset [rho_T, rho_z, mom_frac]",
     "gauge_fixing": pion_attrs["gauge_fixing"],
-    "momentum_convention": pion_attrs["momentum_convention"],
+    "momentum_convention": pion_attrs["momentum_convention"] + ". In this packed file the momentum of the 2pt is momentum_list",
     "momentum_transfer": pion_attrs["momentum_transfer"],
     "spatial_sources": pion_attrs["spatial_sources"],
     "time_index": pion_attrs["time_index"],

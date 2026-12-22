@@ -40,8 +40,8 @@ rank, n_ranks = int(os.environ.get("SLURM_PROCID", 0)), int(os.environ.get("SLUR
 if args.list is not None:
     cfgs = cfg_list(ensemble, stream)[args.icfg:args.icfg + args.n]
     todo = [cfg for cfg in cfgs if not os.path.exists(fixed_file(ensemble, stream, cfg))]
-    for cfg in cfgs:                              # never mix files with and without the projection
-        if cfg not in todo:
+    for cfg in cfg_list(ensemble, stream):        # never mix files with and without the projection: the whole stream, not only the cfgs of this job
+        if os.path.exists(fixed_file(ensemble, stream, cfg)):
             with open(fixed_file(ensemble, stream, cfg), "rb") as f:
                 projected_before = b"_projected\n" in f.read(1000)      # the label in the header
             assert projected_before == project_su3, f"{fixed_file(ensemble, stream, cfg)}: made with project_su3 = {projected_before}, the setup has {project_su3}"
