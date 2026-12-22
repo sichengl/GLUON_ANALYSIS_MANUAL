@@ -166,8 +166,8 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
     prop1 = prop2 = prop1_inv = prop2_inv = phase_x = phase_y = phase_z = None      # drop the previous cfg's arrays before QUDA works on the new gauge field
     release_cupy_cache()
 
-    #READ GAUGE: the Coulomb-gauge-fixed MILC file of this cfg (GAUGE FIXED OFFLINE, 2026-12-21), made on Frontier by
-    #2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix with gauge.fixingOVR at the gauge_fix_* values of this setup.
+    #READ GAUGE: the Coulomb-gauge-fixed file of this cfg (GAUGE FIXED OFFLINE, 2026-12-21). gauge_format of the setup chooses the file fixed with
+    #GLU (nersc, double precision) or the file fixed with PyQUDA's fixingOVR at the gauge_fix_* values of this setup (milc, single precision).
     #A cfg the gauge fixing held back (theta above 2e-6) has no file and is skipped here.
     gauge_file = f"{gauge_file_prefix}.{cfg}"
     if not os.path.exists(gauge_file):
@@ -175,12 +175,15 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
         continue                                    # every rank sees the same folder, so every rank skips the same cfg
     deviceSynchronize()
     s = perf_counter()
-    gauge = io.readMILCGauge(gauge_file,checksum=True, reunitarize_sigma=1e-6)
+    if gauge_format == "nersc":
+        gauge = io.readNERSCGauge(gauge_file, checksum=True, link_trace=True, plaquette=False)
+    if gauge_format == "milc":
+        gauge = io.readMILCGauge(gauge_file,checksum=True, reunitarize_sigma=1e-6)
     deviceSynchronize()
-    core.getLogger().info(f"READ GAUGE #{cfg}: {perf_counter() - s} secs")
+    core.getLogger().info(f"READ GAUGE #{cfg} ({gauge_format}): {perf_counter() - s} secs, {gauge_file}")
 
-    #COULOMB GAUGE FIXING of the read links once more, for safety (2026-12-22, user): the file is already fixed (theta ~1e-12), so QUDA stops
-    #after a few hundred steps at most; then the theta and the cut of the job that fixed the gauge itself
+    #COULOMB GAUGE FIXING of the read links once more, for safety (2026-12-22, user): QUDA stops as soon as theta is below
+    #gauge_fix_tolerance (the GLU files are far below it when they are read); then the theta and the cut of the job that fixed the gauge itself
     deviceSynchronize()
     s = perf_counter()
     gauge.fixingOVR(gauge_dir=delta_params.gauge_fix_dir, Nsteps=delta_params.gauge_fix_Nsteps, verbose_interval=delta_params.gauge_fix_verbose_interval,

@@ -27,6 +27,10 @@ delta_params.clover_coeff_t = 1.04243
 delta_params.clover_coeff_r = 1.04243
 delta_params.multigrid = [[4, 4, 4, 4], [2, 2, 2, 2]]
 
+#GAUGE FORMAT (2026-12-22, user): which Coulomb-gauge-fixed file the job reads, both in <ensemble>/gauge_<stream>_coulomb
+gauge_format = "nersc"      # "nersc": fixed with GLU, file <name>_nersc.<cfg> (double precision);  "milc": fixed with PyQUDA's fixingOVR, file <name>.<cfg> (single precision)
+assert gauge_format in ["nersc", "milc"], f"gauge_format {gauge_format}: use nersc or milc"
+
 #Coulomb gauge fixing by overrelaxation, then one HYP step
 delta_params.gauge_fix_Nsteps = 80000
 delta_params.gauge_fix_verbose_interval = 500
@@ -162,12 +166,17 @@ smear_tag = f"a09m310_{stream}_{cluster}_coulomb_{'-'.join(smear_names)}_frac{'-
 smearing_note = ("boosted Gaussian in Coulomb gauge, no gauge links: K(d) = exp(-(dx^2+dy^2)/rho_T^2 - dz^2/rho_z^2) exp(+i 2pi/L k.d), d = x - y, "
                  "Gaussian part normalized to sum 1; source and sink smearings each run over the rows of smear_list, [rho_T, rho_z, mom_frac] with "
                  "quark boost k = mom_frac * mom_max along z: [4.5, 2.25, 0.8] (k = 4.8) and [1.5, 1.5, 0] (k = 0)")
-gauge_fix_note = (f"Coulomb gauge fixing of the unsmeared links by overrelaxation, fixingOVR(gauge_dir={delta_params.gauge_fix_dir}, "
+ovr_note = (f"fixingOVR(gauge_dir={delta_params.gauge_fix_dir}, "
                   f"Nsteps={delta_params.gauge_fix_Nsteps}, verbose_interval={delta_params.gauge_fix_verbose_interval}, "
                   f"relax_boost={delta_params.gauge_fix_relax_boost}, tolerance={delta_params.gauge_fix_tolerance}, "
-                  f"reunit_interval={delta_params.gauge_fix_reunit_interval}, stopWtheta={delta_params.gauge_fix_stopWtheta}), done offline on Frontier by "
-                  "2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix; the job reads its MILC file (single precision) from "
-                  "<ensemble>/gauge_<stream>_coulomb and runs the same fixingOVR once more (a few steps); theta <= 2e-6; before HYP")
+                  f"reunit_interval={delta_params.gauge_fix_reunit_interval}, stopWtheta={delta_params.gauge_fix_stopWtheta})")
+if gauge_format == "nersc":
+    gauge_fix_note = ("Coulomb gauge fixing of the unsmeared links with GLU (commit c159bbf, Fourier accelerated conjugate gradient, every time slice to accuracy 1e-14), "
+                      "done offline on Riker by 2pt_production/riker/gauge_fixing/riker_gauge_fix_glu; the job reads its NERSC file (double precision) from ")
+if gauge_format == "milc":
+    gauge_fix_note = (f"Coulomb gauge fixing of the unsmeared links by overrelaxation, {ovr_note}, done offline on Frontier by "
+                      "2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix; the job reads its MILC file (single precision) from ")
+gauge_fix_note = (gauge_fix_note + f"<ensemble>/gauge_<stream>_coulomb and runs {ovr_note} once more; theta <= 2e-6; before HYP")
 momentum_note = ("sink phase exp(-2 pi i p.(x - x_src)/L) (conjugate of PyQUDA MomentumPhase): the pair names and pf_list give the physical sink "
                  "momentum p_f of every pair (pf_list; each pair is the group pf_<x>_<y>_<z>_pi_<x>_<y>_<z>); the quarks are boosted toward physical +z, so +pz has the best overlap")
 source_note = (f"spatial sources contracted: for every t_src, mean over the {n_spatial_src} positions x_src_list x y_src_list x z_src_list, weighted by "
@@ -185,3 +194,5 @@ transfer_note = ("P_f = P_i + q (physical momenta, equal to the labels): source 
 current_dir = f"/work/hdd/biqz/sliu54/2pt_production/a09m310_final_production_pair_3072src_{stream}_{cluster}_direction_z"      # only the direction-z production writes here: the job script refuses other directions
 quda_resource_path = "/u/sliu54/QUDA_resources/.cache/quda"
 gauge_file_prefix = "/work/hdd/biqz/MILC/a09m310/gauge_d_coulomb/l3296f211b630m0074m037m440d"     # stream d, Coulomb-gauge fixed on Frontier and copied (GAUGE FIXED OFFLINE)
+if gauge_format == "nersc":
+    gauge_file_prefix = f"{gauge_file_prefix}_nersc"

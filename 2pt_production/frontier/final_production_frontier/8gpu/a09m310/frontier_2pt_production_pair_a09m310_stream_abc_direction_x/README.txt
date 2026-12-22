@@ -42,11 +42,21 @@ GAUGE FIXING AGAIN IN THE JOB (2026-12-22, user: for safety)
     "instead of calling gauge.fixingOVR" of the GAUGE FIXED OFFLINE note; gauge_fix_note says so in the output.
     Before: main md5 84b6e526, setup md5 d21c20c2.
 
+GAUGE FORMAT SWITCH (2026-12-22, user)
+    gauge_format in the setup chooses the gauge-fixed file. Both kinds are in <ensemble>/gauge_<stream>_coulomb and hold the links before HYP.
+        "nersc"   <name>_nersc.<cfg>: fixed with GLU on Riker, double precision, theta ~1e-15 or smaller (io.readNERSCGauge). The value now.
+        "milc"    <name>.<cfg>: fixed with PyQUDA's fixingOVR on Frontier, single precision (io.readMILCGauge). As before the switch.
+    The files are made by 2pt_production/riker/gauge_fixing/riker_gauge_fix_glu (GLU) and by
+    2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix (PyQUDA). The rest of the job is the same for both.
+    The gauge_fixing and gauge_file attributes of every .h5 file say which one was read; the output names do not. The two fields are different
+    Gribov copies: do not change gauge_format for a cfg that has saved parts, or its source times would come from two different fields.
+    Before: main md5 58dbd987, setup md5 a15bb9f7.
+
 FILES (md5, first 8 characters; in brackets the stream e file it was made from)
-    58dbd987  2pt_production_pair_a09m310_streamabc_frontier.py   (553369e4)
+    a29e7e05  2pt_production_pair_a09m310_streamabc_frontier.py   (553369e4)
     ef335344  2pt_production_pair_a09m310_streamabc_frontier.sh   (8a4ab542)
     86169bf4  coulomb_smearing_boost_direction.py   (86169bf4)
-    a15bb9f7  setup_2pt_production_pair_a09m310_streamabc_frontier.py   (b67d1da0)
+    05e4b6b2  setup_2pt_production_pair_a09m310_streamabc_frontier.py   (b67d1da0)
 
 HISTORY: README.txt of the stream e folder, frontier/final_production_frontier/8gpu/a09m310/frontier_2pt_production_pair_a09m310_stream_e_direction_x
 

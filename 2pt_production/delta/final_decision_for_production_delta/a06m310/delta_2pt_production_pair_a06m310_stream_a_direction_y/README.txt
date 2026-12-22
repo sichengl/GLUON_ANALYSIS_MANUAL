@@ -61,11 +61,21 @@ GAUGE FIXING AGAIN IN THE JOB (2026-12-22, user: for safety)
     "instead of calling gauge.fixingOVR" of the GAUGE FIXED OFFLINE note; gauge_fix_note says so in the output.
     Before: main md5 fb945fea, setup md5 215ea08e.
 
+GAUGE FORMAT SWITCH (2026-12-22, user)
+    gauge_format in the setup chooses the gauge-fixed file. Both kinds are in <ensemble>/gauge_<stream>_coulomb and hold the links before HYP.
+        "nersc"   <name>_nersc.<cfg>: fixed with GLU on Riker, double precision, theta ~1e-15 or smaller (io.readNERSCGauge). The value now.
+        "milc"    <name>.<cfg>: fixed with PyQUDA's fixingOVR on Frontier, single precision (io.readMILCGauge). As before the switch.
+    The files are made by 2pt_production/riker/gauge_fixing/riker_gauge_fix_glu (GLU) and by
+    2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix (PyQUDA). The rest of the job is the same for both.
+    The gauge_fixing and gauge_file attributes of every .h5 file say which one was read; the output names do not. The two fields are different
+    Gribov copies: do not change gauge_format for a cfg that has saved parts, or its source times would come from two different fields.
+    Before: main md5 e9ba8f83, setup md5 cb012b6e.
+
 FILES (md5, first 8 characters)
-    e9ba8f83  2pt_production_pair_a06m310_streama_delta.py
+    f787f1bb  2pt_production_pair_a06m310_streama_delta.py
     db111261  2pt_production_pair_a06m310_streama_delta.sh
     a3b0880b  coulomb_smearing_boost_direction_tchunk.py
-    cb012b6e  setup_2pt_production_pair_a06m310_streama_delta.py
+    abb12189  setup_2pt_production_pair_a06m310_streama_delta.py
 
 HISTORY: the comments of the earlier versions, moved out of the code on 2026-12-18. The line markers PRODUCTION 2026-12-08, NODE TEST,
 SOLVER TEST, CACHE TEST, LEVEL TEST, NU_POST, NOCHECK, SOURCES 2026-12-08, Equal_energy_perp_q (2026-12-08) and DELTA PRODUCTION were removed
