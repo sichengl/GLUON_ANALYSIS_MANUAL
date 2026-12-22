@@ -5,14 +5,17 @@ import h5py
 import numpy as np
 import cupy as cp
 from opt_einsum import contract
-from pyquda_utils import core, io, phase, gamma
-from pyquda.field import LatticePropagator      # wraps the GPU copy of a solution kept in host memory
+from pyquda_utils import core, io, gamma
+from pyquda.field import LatticePropagator, MultiLatticeFermion      # RESIDENT: the solution and the source of one column
 from time import perf_counter
 from cupy.cuda.runtime import deviceSynchronize
 from tqdm import tqdm
-from coulomb_smearing_boost_direction_tchunk import coulomb_boosted_source, coulomb_boosted_sink, coulomb_gauge_theta      # the sink smearing can run on nt_chunk time slices at a time
+from coulomb_smearing_boost_direction_tchunk import boosted_gaussian_kernel, evenodd_to_lexico_slab, lexico_to_evenodd_slab, coulomb_gauge_theta      # RESIDENT: the pieces of the source and sink smearing
 from pt2_comm_tools_pair import make_eps, release_cupy_cache, log_gpu_memory      # tools/final_production_tools/pt2_comm_tools_pair.py, copied into the run folder by the job script
 from setup_2pt_production_pair_a06m310_streama_delta import *      # delta_params (the TwoPtParams of this run, with the pairs of every case), cfg list, smearing, notes, paths
+
+#RESIDENT (2026-12-22, user): the solved propagators stay on the GPU until their sink smearing (before: in host memory). Every changed line or block is marked
+#RESIDENT; README.txt, THE CODE, item 7: what changed and why.
 
 import sys, traceback
 from mpi4py import MPI
@@ -115,7 +118,7 @@ source_factors = [(g @ G5, -g @ charge) for g in gamma_bar_list]
 parity_p = (gamma.gamma(0) + gamma.gamma(8)) / 2                      # (1 + g4) / 2
 parity_m = (gamma.gamma(0) - gamma.gamma(8)) / 2                      # (1 - g4) / 2
 eps_color = make_eps()
-site = ["eo", "t", "z", "y", "x"]      # index names of a lattice site in the contractions: even-odd half, local t, z, y, x (x halved); a propagator is (site, snk_spin, src_spin, snk_color, src_color)
+site = ["t", "z", "y", "x"]      # index names of a lattice site in the contractions: local t, z, y, x. RESIDENT: the smeared time slices stay in this order after the FFT (no even-odd half); a propagator is (site, snk_spin, src_spin, snk_color, src_color)
 corr_dic = delta_params.make_containers_one_tsrc(latt_info)
 #MEMORY: the momentum grid. The sink phase exp(-2pi i p.(x - x_src)/L) of a momentum p = (px, py, pz) is phase_x[px] phase_y[py] phase_z[pz],
 #so the Fourier sums run over the values that each lattice axis takes in pf_plain_lattice (mom_values) and give every point (px, py, pz)
@@ -139,7 +142,11 @@ for case, case_pairs in delta_params.pairs.items():
         grid_list.append([mom_values[mu].index(pf_lattice[mu]) for mu in range(3)])       # MEMORY: its grid point
     q_pair[case] = np.array(q_list)                     # (pair, 3): q = p_f - p_i
     pf_grid[case] = cp.asarray(np.array(grid_list).T)   # (3, pair): index of px, of py and of pz of p_f in mom_values. MEMORY
-mom_phase = phase.MomentumPhase(latt_info)      # MEMORY: only its site coordinates mom_phase.x are used: x, y, z, t of every site (even-odd layout)
+#RESIDENT: the kernels of the sink smearing in momentum space, made once per run: (sink smearing, sign of the quark boost) -> (Lz, Ly, Lx)
+sink_kernel_ft = {}
+for i_snk, (rho_T_sink, rho_z_sink, frac_sink) in enumerate(delta_params.smear_list):
+    for sign in (-1, +1):
+        sink_kernel_ft[i_snk, sign] = cp.fft.fftn(boosted_gaussian_kernel(cp, latt_info.size[:3], sign * delta_params.k_list[i_snk], rho_T_sink, rho_z_sink, boost_direction))
 
 
 #======== output: one pion and one proton file per case and cfg ========
@@ -169,6 +176,28 @@ def all_on_disk(names):
     found = all(os.path.exists(name) for name in names) if latt_info.mpi_rank == 0 else None
     return latt_info.mpi_comm.bcast(found, root=0)
 
+#RESIDENT: the 12 solves of one source smearing. The source of column (spin, color) is K(x - x_src) on the time slice t0 for that spin and color and zero
+#elsewhere, so only this one slice is made and each column is filled just before its solve: no propagator-sized source on the GPU (4.6 GB on a06)
+assert delta_params.mrhs == 1, "solve_smeared_source solves one column at a time"
+def solve_smeared_source(k, src_pos, rho_T, rho_z):
+    x0, y0, z0, t0 = src_pos
+    t_local = t0 - latt_info.gt * latt_info.Lt                      # local time index of the source slice
+    source_on_this_gpu = 0 <= t_local < latt_info.Lt
+    if source_on_this_gpu:
+        kernel = boosted_gaussian_kernel(cp, latt_info.size[:3], k, rho_T, rho_z, boost_direction)                     # (Lz, Ly, Lx)
+        source_slice = cp.roll(kernel, shift=(z0, y0, x0), axis=(0, 1, 2))[None]                                         # (1, Lz, Ly, Lx): K(x - x_src)
+        source_slice = lexico_to_evenodd_slab(cp, source_slice, t_local)[:, 0]                                           # (2, Lz, Ly, Lx//2)
+    solution = LatticePropagator(latt_info)
+    for spin in range(4):
+        for color in range(3):
+            b = MultiLatticeFermion(latt_info, 1)                   # b[0].data: (2, Lt_local, Lz, Ly, Lx//2, spin, color)
+            b[0].data[:] = 0
+            if source_on_this_gpu:
+                b[0].data[:, t_local, :, :, :, spin, color] = source_slice
+            x = dirac.invertMultiSrc(b)
+            solution.setFermion(x[0], spin, color)
+    return solution                                                 # stays on the GPU until its sink smearing
+
 for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
 
     cfg_dir = f"{gevp_dir}/cfg{cfg}"
@@ -180,7 +209,7 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
 
     for key in corr_dic:
         corr_dic[key][...] = 0
-    prop1 = prop2 = prop1_inv_host = prop2_inv_host = phase_x = phase_y = phase_z = None      # drop the previous cfg's arrays before QUDA works on the new gauge field
+    prop1_inv = prop2_inv = prop1_ft = prop2_ft = p1 = p2 = None      # drop the previous cfg's arrays before QUDA works on the new gauge field
     release_cupy_cache()
 
     #READ GAUGE: the Coulomb-gauge-fixed file of this cfg (GAUGE FIXED OFFLINE, 2026-12-21). gauge_format of the setup chooses the file fixed with
@@ -264,8 +293,10 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
 
                     src_pos = [x0, y0, z0, t0]
                     core.getLogger().info(f"SOURCE POSITION = {src_pos}")
-                    #the sink phases are made after the solves of each source smearing (below), so that they are not on the GPU during an inversion
-                    phase_x = phase_y = phase_z = None                                                     # drop the previous source position's phases first
+                    #sink phases, one small table per lattice axis; conjugated so that the label is the physical momentum. RESIDENT: x is a plain axis now
+                    phase_x = cp.exp(-2j * np.pi / delta_params.GLs * cp.outer(cp.asarray(mom_values[0]), cp.arange(delta_params.GLs) - x0))      # (px, Lx)
+                    phase_y = cp.exp(-2j * np.pi / delta_params.GLs * cp.outer(cp.asarray(mom_values[1]), cp.arange(delta_params.GLs) - y0))      # (py, Ly)
+                    phase_z = cp.exp(-2j * np.pi / delta_params.GLs * cp.outer(cp.asarray(mom_values[2]), cp.arange(delta_params.GLs) - z0))      # (pz, Lz)
                     #source weights exp(-i 2pi/Ls q.x_src) / n_spatial_src, one per pair of each case, q = p_f - p_i
                     #DIRECTION: the pairs are labels as seen from the boost direction, so the source position is written the same way: then q.x is the lattice product
                     if boost_direction == "x":
@@ -281,70 +312,55 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                     for i_src, (rho_T_src, rho_z_src, frac_src) in enumerate(delta_params.smear_list):
                         k_src = delta_params.k_list[i_src]
 
-                        #SRC: boosted Gaussian in Coulomb gauge, -k for prop1 and +k for prop2
+                        #SRC AND INVERT: boosted Gaussian in Coulomb gauge, -k for prop1 and +k for prop2
                         #prop1 is conjugated, and will be used for anti-quark
                         #prop2 is not conjugated, and will be used for quark
-                        prop1 = prop2 = prop1_inv_host = prop2_inv_host = phase_x = phase_y = phase_z = None      # drop the previous source smearing's arrays before allocating new ones (+ phases, host copies)
-                        deviceSynchronize()
-                        s = perf_counter()
-                        core.getLogger().info(f"SRC SMEARING: {smear_names[i_src]} rho_T {rho_T_src} rho_z {rho_z_src}, frac {frac_src}")
-                        source = coulomb_boosted_source(latt_info, -k_src, src_pos, rho_T_src, rho_z_src, boost_direction)
-                        deviceSynchronize()
-                        core.getLogger().info(f"SOURCE SMEAR: {perf_counter() - s} secs")
-
-                        #INVERT. the +k source is made only after the -k solve, and every solution waits in host memory
-                        #(prop1_inv_host, prop2_inv_host: numpy arrays) until its sink smearing, so the GPU holds at most one source and one solution
+                        #RESIDENT: both solutions stay on the GPU (before: copied to host memory after the solve and back for every sink smearing)
+                        prop1_inv = prop2_inv = prop1_ft = prop2_ft = p1 = p2 = None      # drop the previous source smearing's arrays before allocating new ones
                         deviceSynchronize()
                         release_cupy_cache()
                         s = perf_counter()
-                        core.getLogger().info(f"SOLVING DIRAC EQ")
-                        prop1_inv_host = core.invertPropagator(dirac, source, mrhs=delta_params.mrhs).data.get()
-                        source = None
+                        core.getLogger().info(f"SOLVING DIRAC EQ: source smearing {smear_names[i_src]} rho_T {rho_T_src} rho_z {rho_z_src}, frac {frac_src}")
+                        prop1_inv = solve_smeared_source(-k_src, src_pos, rho_T_src, rho_z_src)
                         if np.any(k_src):
-                            release_cupy_cache()
-                            source = coulomb_boosted_source(latt_info, +k_src, src_pos, rho_T_src, rho_z_src, boost_direction)
-                            prop2_inv_host = core.invertPropagator(dirac, source, mrhs=delta_params.mrhs).data.get()
-                            source = None
+                            prop2_inv = solve_smeared_source(+k_src, src_pos, rho_T_src, rho_z_src)
                         else:
-                            prop2_inv_host = prop1_inv_host
+                            prop2_inv = prop1_inv
+                        deviceSynchronize()
                         release_cupy_cache()
                         core.getLogger().info(f"INVERT 2 propagagors: {perf_counter() - s} secs")
                         log_gpu_memory("AFTER INVERT")
-                        #sink phases, one table per lattice axis (MEMORY: instead of one array over all momenta); conjugated so that the label is the physical momentum (made after the solves)
-                        phase_x = cp.exp(-2j * np.pi / delta_params.GLs * cp.asarray(mom_values[0]).reshape(-1, 1, 1, 1, 1, 1) * (mom_phase.x[0] - x0))      # (px, 2, Lt_local, Lz, Ly, Lx//2): x of every site. MEMORY
-                        phase_y = cp.exp(-2j * np.pi / delta_params.GLs * cp.outer(cp.asarray(mom_values[1]), mom_phase.x[1, 0, 0, 0, :, 0] - y0))           # (py, Ly): y of this GPU's sites. MEMORY
-                        phase_z = cp.exp(-2j * np.pi / delta_params.GLs * cp.outer(cp.asarray(mom_values[2]), mom_phase.x[2, 0, 0, :, 0, 0] - z0))           # (pz, Lz): z of this GPU's sites. MEMORY
 
                         cache_status = cuda_driver.cuCtxSetCacheConfig(0)                           # sink smearing and contraction with the driver's default
                         assert cache_status == 0, f"cuCtxSetCacheConfig(0) returned {cache_status}"
-                        for i_snk, (rho_T_sink, rho_z_sink, frac_sink) in enumerate(delta_params.smear_list):
 
-                            k_sink = delta_params.k_list[i_snk]
+                        #SINK SMEARING AND CONTRACTION, nt_chunk time slices at a time. RESIDENT: the loop over the time slices is outside, the sink smearings inside,
+                        #so each solution is Fourier transformed once and only nt_chunk smeared time slices exist at a time
+                        deviceSynchronize()
+                        s = perf_counter()
+                        n_snk, n_gamma = len(delta_params.smear_list), len(sink_factors)
+                        pion_open_grid   = cp.empty((n_snk, n_gamma, 4, 4, n_px, n_py, n_pz, latt_info.Lt), "<c16")          # (snk,g_snk,4,4,px,py,pz,Lt_local)
+                        proton_open_grid = cp.empty((n_snk, n_gamma, 4, 4, 4, 4, n_px, n_py, n_pz, latt_info.Lt), "<c16")    # (snk,g_snk,4,4,4,4,px,py,pz,Lt_local)
+                        for tc in range(0, latt_info.Lt, delta_params.nt_chunk):
+                            ts = slice(tc, tc + delta_params.nt_chunk)
+                            prop1_ft = cp.fft.fftn(evenodd_to_lexico_slab(cp, prop1_inv.data[:, ts], tc), axes=(1, 2, 3))            # (t, kz, ky, kx, 4, 4, 3, 3)
+                            if prop2_inv is prop1_inv:                                                                               # source without boost
+                                prop2_ft = prop1_ft
+                            else:
+                                prop2_ft = cp.fft.fftn(evenodd_to_lexico_slab(cp, prop2_inv.data[:, ts], tc), axes=(1, 2, 3))
 
-                            #SINK: the same smearing with the sink parameters, from the unsmeared solution each time
-                            prop1 = prop2 = None      # drop the previous sink smearing's propagators before allocating new ones
-                            deviceSynchronize()
-                            s = perf_counter()
-                            core.getLogger().info(f"SINK SMEARING: {smear_names[i_snk]} rho_T {rho_T_sink} rho_z {rho_z_sink}, frac {frac_sink}")
-                            #a GPU copy of the host solution is smeared in place, nt_chunk time slices at a time
-                            prop1 = coulomb_boosted_sink(latt_info, LatticePropagator(latt_info, cp.asarray(prop1_inv_host)), -k_sink, rho_T_sink, rho_z_sink, boost_direction,
-                                                         nt_chunk=delta_params.nt_chunk, in_place=True)
-                            prop2 = coulomb_boosted_sink(latt_info, LatticePropagator(latt_info, cp.asarray(prop2_inv_host)), +k_sink, rho_T_sink, rho_z_sink, boost_direction,
-                                                         nt_chunk=delta_params.nt_chunk, in_place=True)
-                            deviceSynchronize()
-                            core.getLogger().info(f"SINK SMEAR: {perf_counter() - s} secs")
+                            for i_snk in range(n_snk):
 
-                            #CONTRACT
-                            deviceSynchronize()
-                            s = perf_counter()
+                                #SINK: the same smearing with the sink parameters: multiply with the kernel in momentum space and transform back
+                                p1 = cp.fft.ifftn(prop1_ft * sink_kernel_ft[i_snk, -1][None, :, :, :, None, None, None, None], axes=(1, 2, 3))      # (t, z, y, x, 4, 4, 3, 3)
+                                p2 = cp.fft.ifftn(prop2_ft * sink_kernel_ft[i_snk, +1][None, :, :, :, None, None, None, None], axes=(1, 2, 3))
 
-                            for i_gamma_sink, (CG_sink, G5G_sink) in enumerate(sink_factors):      # C Gamma_sink (proton), G5 Gamma_sink (pion)
+                                # pion: the colors summed at each site, all four spins open. RESIDENT: once for all sink gammas (before: once per sink gamma)
+                                pion_spins = contract(p1.conj(), site + ["snk_spin_1", "src_spin_1", "snk_color", "src_color"],
+                                                      p2,        site + ["snk_spin_2", "src_spin_2", "snk_color", "src_color"],
+                                                      site + ["snk_spin_1", "snk_spin_2", "src_spin_2", "src_spin_1"])
 
-                                pion_open_grid   = cp.empty((4, 4, n_px, n_py, n_pz, latt_info.Lt), "<c16")          # (4,4,px,py,pz,Lt_local). MEMORY: on the momentum grid
-                                proton_open_grid = cp.empty((4, 4, 4, 4, n_px, n_py, n_pz, latt_info.Lt), "<c16")    # (4,4,4,4,px,py,pz,Lt_local)
-                                for tc in range(0, latt_info.Lt, delta_params.nt_chunk):
-                                    ts = slice(tc, tc + delta_params.nt_chunk)
-                                    p1, p2, ph_x = prop1.data[:, ts], prop2.data[:, ts], phase_x[:, :, ts]
+                                for i_gamma_sink, (CG_sink, G5G_sink) in enumerate(sink_factors):      # C Gamma_sink (proton), G5 Gamma_sink (pion)
 
                                     # diquark at each site: two quark lines of p2 joined by epsilon over the sink colors and C Gamma_sink; its source spins and colors stay
                                     # open, and the third sink color is left for the third quark
@@ -354,17 +370,16 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                                                        p2,        site + ["snk_spin_1", "src_spin_1", "snk_color_1", "src_color_1"],
                                                        site + ["src_spin_1", "src_spin_2", "src_color_1", "src_color_2", "snk_color_3"])
 
-                                    # pion: colors and sink gamma summed at each site (step 1), then sites summed with the phases (step 2), one axis at a time:
-                                    # x (the even-odd half and x), then y, then z (opt_einsum's order). The two source spins stay open for the source gamma. MEMORY
-                                    pion_site = contract(p1.conj(), site + ["snk_spin_1", "src_spin_1", "snk_color", "src_color"],
-                                                         G5G_sink,  ["snk_spin_1", "snk_spin_2"],
-                                                         p2,        site + ["snk_spin_2", "src_spin_2", "snk_color", "src_color"],
-                                                         site + ["src_spin_2", "src_spin_1"])                                                     # step 1
-                                    pion_open_grid[..., ts] = contract(ph_x,      ["px"] + site,
-                                                                       phase_y,   ["py", "y"],
-                                                                       phase_z,   ["pz", "z"],
-                                                                       pion_site, site + ["src_spin_2", "src_spin_1"],
-                                                                       ["src_spin_2", "src_spin_1", "px", "py", "pz", "t"])                       # step 2
+                                    # pion: sink gamma at each site (step 1), then sites summed with the phases (step 2), one axis at a time:
+                                    # x, then y, then z (opt_einsum's order). The two source spins stay open for the source gamma. MEMORY
+                                    pion_site = contract(G5G_sink,   ["snk_spin_1", "snk_spin_2"],
+                                                         pion_spins, site + ["snk_spin_1", "snk_spin_2", "src_spin_2", "src_spin_1"],
+                                                         site + ["src_spin_2", "src_spin_1"])                                                             # step 1
+                                    pion_open_grid[i_snk, i_gamma_sink][..., ts] = contract(phase_x,   ["px", "x"],
+                                                                                            phase_y,   ["py", "y"],
+                                                                                            phase_z,   ["pz", "z"],
+                                                                                            pion_site, site + ["src_spin_2", "src_spin_1"],
+                                                                                            ["src_spin_2", "src_spin_1", "px", "py", "pz", "t"])          # step 2
 
                                     # proton: colors and epsilon summed at each site, both Wick terms (step 1), then sites summed with the phases (step 2);
                                     # the source spins of quarks 1 and 2 and both spins of quark 3 stay open
@@ -374,24 +389,28 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                                                             site + ["src_spin_1", "src_spin_2", "snk_spin_3", "src_spin_3"])
                                     #step 1, second term: quarks 1 and 3 exchanged at the source. Renaming the summed colors src_color_1 <-> src_color_3 makes it
                                     #minus the first term with src_spin_1 and src_spin_3 exchanged (epsilon changes sign), so first - second = first + first with the
-                                    #axes of src_spin_1 (5) and src_spin_3 (8) swapped. SPEED: one site-local contraction less, the same memory
-                                    proton_site = proton_site + proton_site.swapaxes(5, 8)      # axes: site (0-4), src_spin_1, src_spin_2, snk_spin_3, src_spin_3
-                                    proton_open_grid[..., ts] = contract(ph_x,        ["px"] + site,                                                        # step 2, one axis
-                                                                         phase_y,     ["py", "y"],                                                          # at a time as for
-                                                                         phase_z,     ["pz", "z"],                                                          # the pion. MEMORY
-                                                                         proton_site, site + ["src_spin_1", "src_spin_2", "snk_spin_3", "src_spin_3"],
-                                                                         ["src_spin_1", "src_spin_2", "snk_spin_3", "src_spin_3", "px", "py", "pz", "t"])
-                                    del diquark, proton_site, pion_site, p1, p2, ph_x
+                                    #axes of src_spin_1 (4) and src_spin_3 (7) swapped. SPEED: one site-local contraction less, the same memory
+                                    proton_site = proton_site + proton_site.swapaxes(4, 7)      # axes: site (0-3), src_spin_1, src_spin_2, snk_spin_3, src_spin_3
+                                    proton_open_grid[i_snk, i_gamma_sink][..., ts] = contract(phase_x,     ["px", "x"],                                  # step 2, one axis
+                                                                                              phase_y,     ["py", "y"],                                  # at a time as for
+                                                                                              phase_z,     ["pz", "z"],                                  # the pion. MEMORY
+                                                                                              proton_site, site + ["src_spin_1", "src_spin_2", "snk_spin_3", "src_spin_3"],
+                                                                                              ["src_spin_1", "src_spin_2", "snk_spin_3", "src_spin_3", "px", "py", "pz", "t"])
+                                    del diquark, proton_site, pion_site
+                                del pion_spins
+                            prop1_ft = prop2_ft = p1 = p2 = None
 
+                        for i_snk in range(n_snk):
+                            for i_gamma_sink in range(n_gamma):
                                 for i_gamma_source, (GbarG5, CG_source) in enumerate(source_factors):      # Gamma_bar_source G5 (pion), -Gamma_bar_source C (proton)
 
                                     #MEMORY: the source gamma on every point of the momentum grid first (no copy of the open spins for every pair);
                                     #then every case takes the grid point of the p_f of each pair, times the source weight of its q
                                     pion_grid   = contract(GbarG5,                ["src_spin_2", "src_spin_1"],
-                                                           pion_open_grid,        ["src_spin_2", "src_spin_1", "px", "py", "pz", "t"],
+                                                           pion_open_grid[i_snk, i_gamma_sink],   ["src_spin_2", "src_spin_1", "px", "py", "pz", "t"],
                                                            ["px", "py", "pz", "t"])                                                                 # (px,py,pz,Lt_local)
                                     proton_grid = contract(CG_source,             ["src_spin_1", "src_spin_2"],
-                                                           proton_open_grid,      ["src_spin_1", "src_spin_2", "snk_spin_3", "src_spin_3", "px", "py", "pz", "t"],
+                                                           proton_open_grid[i_snk, i_gamma_sink], ["src_spin_1", "src_spin_2", "snk_spin_3", "src_spin_3", "px", "py", "pz", "t"],
                                                            ["px", "py", "pz", "snk_spin_3", "src_spin_3", "t"])                                     # (px,py,pz,4,4,Lt_local)
                                     for case in delta_params.pairs:
                                         ix, iy, iz = pf_grid[case]                                                                  # (pair,) each
@@ -404,8 +423,8 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                                             proton_grid[ix, iy, iz],   ["pair", "snk_spin_3", "src_spin_3", "t"],
                                             ["snk_spin_3", "src_spin_3", "pair", "t"])                                              # (4, 4, pair, Lt_local)
 
-                            deviceSynchronize()
-                            core.getLogger().info(f"CONTRACT ALL: {perf_counter() - s} secs")
+                        deviceSynchronize()
+                        core.getLogger().info(f"SINK SMEAR AND CONTRACT ALL: {perf_counter() - s} secs")
                         cache_status = cuda_driver.cuCtxSetCacheConfig(quda_cache_config.value)     # QUDA's value back before the next source smearing, solve and gauge fixing
                         assert cache_status == 0, f"cuCtxSetCacheConfig({quda_cache_config.value}) returned {cache_status}"
 
