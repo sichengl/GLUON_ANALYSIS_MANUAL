@@ -2,12 +2,12 @@
 #2pt pairs (133 q, one list) is Fourier transformed with exp(+i 2pi/Ls q.x), q in labels as seen from the boost direction. Usage:
 #    python3 -m mpi4py FF_covshift_pair_frontier.py --ensemble a09m310 --stream e --smear hyp --boost_direction z --icfg 0 --n 1
 #Job script: FF_covshift_pair_frontier.sh. Ensembles, streams, MPI grids, folders and file names: setup_FF_pair_frontier.py.
-#The gauge input is the Coulomb-gauge-fixed MILC file of gauge_<stream>_coulomb. The operator is gauge invariant: the raw file gives the same
-#numbers up to the single precision rounding of the files.
+#The gauge input is a Coulomb-gauge-fixed file of gauge_<stream>_coulomb: gauge_format of the setup chooses the one fixed with GLU (nersc) or with
+#PyQUDA (milc). The operator is gauge invariant: both, and the raw file, give the same numbers up to the rounding of the files.
 #
 #--smear hyp : 16 levels, level i = i HYP steps (0.75, 0.6, 0.3, all four directions); Wilson-line lengths 0..15   (the hyp file)
 #--smear flow: 41 levels, level i = i x 10 Wilson-flow steps of 0.01, so flow time 0.1 i; Wilson-line lengths 0..9 (the flow file)
-#Level 0 is the unsmeared field in both.
+#Level 0 is the unsmeared field in both. The levels and lengths that are saved: level_list and w_list of the setup.
 #
 #--boost_direction x, y or z: the lattice axis of the Wilson line. Every place that depends on it is an "if boost_direction ==" in this file:
 #    1. the momentum lists used for the phases        2. the link of the Wilson line
@@ -46,7 +46,7 @@ import sys, traceback
 from mpi4py import MPI
 from cupy.cuda.runtime import deviceSynchronize
 from time import perf_counter
-from setup_FF_pair_frontier import ensembles, cfg_list, fixed_file, FF_folder, FF_file, quda_resource_path
+from setup_FF_pair_frontier import ensembles, cfg_list, fixed_file, FF_folder, FF_file, quda_resource_path, gauge_format, level_list, w_list
 
 #STOP ON ERROR: an uncaught error on any rank prints its traceback and kills all ranks of this run at once, so the run ends as failed instead of
 #hanging until walltime (as in the 2pt production)
@@ -107,15 +107,12 @@ core.getLogger().info(f"{ensemble} stream {stream}, {args.smear}, direction {boo
 src_list = list(range(0,6))
 sink_list = list(range(0,6))
 
-#smearing: the settings of the two old files
-if args.smear == "hyp":
-    smear_list = list(range(0,16))               # level i = i HYP steps
-    wilson_line_list = list(range(0,16))
+#smearing: the levels and Wilson-line lengths of the setup
+smear_list = level_list[args.smear]              # hyp: level i = i HYP steps; flow: level i = flow time i * flow_steps * flow_eps = 0.1 i
+wilson_line_list = w_list[args.smear]
 if args.smear == "flow":
     flow_steps = 10                              # Wilson-flow steps between two levels
     flow_eps = 0.01                              # size of one step
-    smear_list = list(range(0,41))               # level i = flow time i * flow_steps * flow_eps = 0.1 i
-    wilson_line_list = list(range(0,10))
 
 q_phase_sign = 1
 #every q = p_f - p_i of the pair-layout 2pt (133 q; pion -t <= 3 GeV^2), in units of 2pi/L, labels as seen from the boost direction; q = 0 first
@@ -147,16 +144,22 @@ x_lower = ((parity + t + z + y) % 2 == 0).reshape(2, Lt, Lz, Ly, 1, 1, 1)
 for cfg in measurement_list:
     time_cfg = perf_counter()
     gauge_file = fixed_file(ensemble, stream, cfg)
-    gauge = io.readMILCGauge(gauge_file, checksum=True, reunitarize_sigma=1e-6)
+    if gauge_format == "nersc":
+        gauge = io.readNERSCGauge(gauge_file, checksum=True, link_trace=True, plaquette=False)
+    if gauge_format == "milc":
+        gauge = io.readMILCGauge(gauge_file, checksum=True, reunitarize_sigma=1e-6)
+    core.getLogger().info(f"READ GAUGE #{cfg} ({gauge_format}): {gauge_file}")
     corr[:] = 0
+    level = 0                                    # the smearing level of gauge
     for i_smear, smear in enumerate(smear_list):
 
         s = perf_counter()
-        if i_smear != 0:
+        while level < smear:                     # one level at a time, also over levels that are not saved
             if args.smear == "hyp":
                 gauge.hypSmear(1, 0.75, 0.6, 0.3, -1,True,True)
             if args.smear == "flow":
                 gauge.wilsonFlow(flow_steps, flow_eps)
+            level += 1
         core.getLogger().info(f"{args.smear} level {smear} #{cfg}: {perf_counter() - s} secs")
 
         s = perf_counter()

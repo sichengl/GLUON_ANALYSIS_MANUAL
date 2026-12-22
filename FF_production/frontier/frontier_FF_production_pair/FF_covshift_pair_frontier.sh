@@ -8,7 +8,7 @@
 #SBATCH -e ./logs/FF_pair_%j.err
 
 # Gluon operator with the q list of the pair-layout 2pt (133 q) on Frontier, any ensemble and stream of setup_FF_pair_frontier.py, any boost
-# direction, from the Coulomb-gauge-fixed files in gauge_<stream>_coulomb. Runs FF_covshift_pair_frontier.py.
+# direction, from the Coulomb-gauge-fixed files in gauge_<stream>_coulomb (gauge_format of the setup: GLU or PyQUDA). Runs FF_covshift_pair_frontier.py.
 # Workers: one per MPI grid of the ensemble (a09m310 and a06m310 1 node, a04m310 2 nodes), all at the same time; worker w does CFGS_PER_WORKER
 # cfgs from ICFG_START + w * CFGS_PER_WORKER (positions in cfg_list of the setup, the same as in the gauge-fixing job). Cfgs that are done, or
 # whose gauge-fixed file does not exist yet, are skipped, so a job can be resubmitted over the same range.
