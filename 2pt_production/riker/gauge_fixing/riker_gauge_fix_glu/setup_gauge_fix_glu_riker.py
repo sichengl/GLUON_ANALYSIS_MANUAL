@@ -13,11 +13,17 @@ glu_accuracy = 14                   #every time slice stops at GLU's accuracy <=
 glu_max_iters = 10000               #iterations of one time slice before GLU restarts it from a random gauge transformation
 glu_gf_tune = 0.08                  #step length of the FACG
 
+#SWITCH (2026-12-22, user): project the raw links to SU(3) before the gauge fixing?
+#True:  yes, with the operations of PyQUDA's reader; GLU reads the projected links. Label in the header of the fixed file: <ensemble>_<stream>_<cfg>_projected
+#False: no, GLU reads the raw single precision links itself and makes them SU(3) only after the gauge fixing. Label: <ensemble>_<stream>_<cfg>
+#The two give other Gribov copies on some time slices and the file names are the same: the job stops if the output folder has files of the other kind
+project_su3 = True
+
 #checks of the fixed field, on the file GLU wrote
 theta_max = 1e-12                   #theta of the 2pt (coulomb_gauge_theta); 1e-12 is the target at which PyQUDA's fixingOVR stops
 plaq_diff_max = 1e-7                #|plaquette fixed - raw|: the plaquette is gauge invariant
 su3_max = 1e-10                     #largest |U U^dag - 1| of a link (PyQUDA does not reunitarize a double precision NERSC file)
-reunitarize_sigma = 1e-6            #raw file, as in the 2pt: io.readMILCGauge(file, checksum=True, reunitarize_sigma=1e-6)
+reunitarize_sigma = 1e-6            #raw file, checked and projected as in io.readMILCGauge(file, checksum=True, reunitarize_sigma=1e-6)
 
 #every ensemble: lattice, time limit of one GLU run in seconds, streams (stream -> file name before .<cfg>)
 ensembles = {
@@ -51,7 +57,7 @@ def cfg_list(ensemble, stream):
             cfgs.append(int(tail))
     return sorted(cfgs)
 
-#work folder of one cfg (GLU's input card and log), and the record of every cfg
+#work folder of one cfg (GLU's input card and log; with project_su3 the projected links while GLU runs), and the record of every cfg
 def work_dir(ensemble, stream, cfg, job_id):
     return f"{scratch}/gauge_fix_glu_work/{ensemble}/stream{stream}/{job_id}/cfg{cfg}"
 

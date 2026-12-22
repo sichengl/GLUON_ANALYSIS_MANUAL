@@ -8,8 +8,9 @@ import numpy as np
 from setup_gauge_fix_glu_riker import *      # GLU's values, the ensemble table, folders, cfg_list(ensemble, stream)
 
 #Offline Coulomb gauge fixing with GLU on Riker, for --ensemble a09m310, a06m310 or a04m310. Per cfg:
-#  1. read the raw MILC file of <ensemble>/gauge_<stream> as the 2pt does (checksum, SU(3) check) and take its plaquette
-#  2. GLU fixes it (every time slice to accuracy 1e-14) and writes the field in double precision as a NERSC file, under a temporary name in
+#  1. read the raw MILC file of <ensemble>/gauge_<stream> as the 2pt does (checksum, projection to SU(3)) and take its plaquette. With
+#     project_su3 = True (setup) write the projected links to a NERSC file in the work folder
+#  2. GLU fixes the projected links, or with project_su3 = False the links of the raw file (every time slice to accuracy 1e-14) and writes the field in double precision as a NERSC file, under a temporary name in
 #     <ensemble>/gauge_<stream>_coulomb
 #  3. read that file, check GLU's log, the checksum, theta, the plaquette and SU(3), and only then rename it to <name>_nersc.<cfg>
 #So a file under the final name is complete and checked. Every cfg gets one line in record_file(ensemble, stream).
@@ -39,6 +40,11 @@ rank, n_ranks = int(os.environ.get("SLURM_PROCID", 0)), int(os.environ.get("SLUR
 if args.list is not None:
     cfgs = cfg_list(ensemble, stream)[args.icfg:args.icfg + args.n]
     todo = [cfg for cfg in cfgs if not os.path.exists(fixed_file(ensemble, stream, cfg))]
+    for cfg in cfgs:                              # never mix files with and without the projection
+        if cfg not in todo:
+            with open(fixed_file(ensemble, stream, cfg), "rb") as f:
+                projected_before = b"_projected\n" in f.read(1000)      # the label in the header
+            assert projected_before == project_su3, f"{fixed_file(ensemble, stream, cfg)}: made with project_su3 = {projected_before}, the setup has {project_su3}"
     print(f"{ensemble} stream {stream}: {len(cfgs)} complete raw files" + (f", cfg {cfgs[0]} to {cfgs[-1]}" if cfgs else ""))
     print(f"fixed with GLU: {len(cfgs) - len(todo)}, to do: {len(todo)}")
     if args.list:
@@ -69,21 +75,37 @@ def read_raw(filename):
         checksum = int(np.bitwise_xor.reduce((group << shift) | (group >> ((32 - shift) % 32))))
         assert checksum == expected, f"{filename}: wrong MILC checksum"
 
-    #reunitarize: row 1 normalized, row 2 made orthogonal to row 1 and normalized, row 3 = (row 1 x row 2)^*
+    #PROJECTION to SU(3): row 1 normalized, row 2 made orthogonal to row 1 and normalized, row 3 = (row 1 x row 2)^*. The operations, their order
+    #and the array layout are those of PyQUDA's gaugeReunitarize on GLt/8 time slices, so the links are bit for bit the ones PyQUDA reads
     links = np.empty(shape, "<c16")
-    for t in range(GLt):
-        u = data[t].astype("<c16")                                                       # (z,y,x,direction,row,column)
-        norm_1 = np.linalg.norm(u[..., 0, :], axis=-1)                                   # (z,y,x,direction)
-        row_1 = u[..., 0, :] / norm_1[..., None]
-        overlap = (row_1.conj() * u[..., 1, :]).sum(axis=-1)
-        row_2 = u[..., 1, :] - overlap[..., None] * row_1
-        norm_2 = np.linalg.norm(row_2, axis=-1)
-        row_2 = row_2 / norm_2[..., None]
-        row_3 = np.cross(row_1, row_2, axis=-1).conj()
-        sigma = np.sqrt((1 - norm_1)**2 + abs(overlap)**2 + (1 - norm_2)**2 + np.linalg.norm(row_3 - u[..., 2, :], axis=-1)**2)
-        assert sigma.max() <= reunitarize_sigma, f"{filename}: a link at t = {t} is {sigma.max():.3e} away from SU(3)"      # also stops on nan
-        links[t] = np.stack([row_1, row_2, row_3], axis=-2)
+    n_t = GLt // 8
+    for t in range(0, GLt, n_t):
+        u = np.ascontiguousarray(data[t:t + n_t].astype("<c16").transpose(5, 6, 4, 0, 1, 2, 3))      # (row,column,direction,t,z,y,x)
+        norm_1 = np.linalg.norm(u[0], axis=0)                                            # (direction,t,z,y,x)
+        u[0] /= norm_1
+        overlap = np.sum(u[0].conj() * u[1], axis=0)
+        u[1] -= overlap * u[0]
+        norm_2 = np.linalg.norm(u[1], axis=0)
+        u[1] /= norm_2
+        row_3 = np.cross(u[0], u[1], axis=0).conj()                                      # (column,direction,t,z,y,x)
+        sigma = np.sqrt((1 - norm_1)**2 + abs(overlap)**2 + (1 - norm_2)**2 + np.linalg.norm(row_3 - u[2], axis=0)**2)
+        assert sigma.max() <= reunitarize_sigma, f"{filename}: a link at t = {t} to {t + n_t - 1} is {sigma.max():.3e} away from SU(3)"      # also stops on nan
+        u[2] = row_3
+        links[t:t + n_t] = u.transpose(3, 4, 5, 6, 2, 0, 1)
     return links                                                                         # (t,z,y,x,direction,row,column), double precision
+
+
+#======== write the projected links for GLU: NERSC, full 3 x 3 links in double precision, which GLU copies as they are ========
+def write_projected(filename, links, plaq, cfg):
+    trace = np.trace(links, axis1=-2, axis2=-1).real.mean() / 3
+    checksum = int(links.reshape(-1).view("<u4").sum(dtype=np.uint64)) % 2**32
+    header = "BEGIN_HEADER\nHDR_VERSION = 1.0\nDATATYPE = 4D_SU3_GAUGE_3x3\nSTORAGE_FORMAT = 1.0\n"
+    header += f"DIMENSION_1 = {GLs}\nDIMENSION_2 = {GLs}\nDIMENSION_3 = {GLs}\nDIMENSION_4 = {GLt}\n"
+    header += f"CHECKSUM = {checksum:x}\nLINK_TRACE = {trace:.15f}\nPLAQUETTE = {plaq:.15f}\n"
+    header += f"SEQUENCE_NUMBER = {cfg}\nFLOATING_POINT = IEEE64LITTLE\nEND_HEADER\n"
+    with open(filename, "wb") as f:
+        f.write(header.encode("ascii"))
+        links.tofile(f)
 
 
 #======== read GLU's file: NERSC, full 3 x 3 links in double precision ========
@@ -146,14 +168,21 @@ def fix_cfg(cfg):
     work = work_dir(ensemble, stream, cfg, job_id)
     os.makedirs(work)
 
-    #READ RAW: checksum, SU(3) check and the plaquette before the gauge fixing
+    #READ RAW: checksum, projection to SU(3), the plaquette before the gauge fixing. SWITCH project_su3: the links GLU reads
     s = perf_counter()
-    plaq_raw = plaquette(read_raw(raw))
+    links = read_raw(raw)                                             # (t,z,y,x,direction,row,column)
+    plaq_raw = plaquette(links)
+    if project_su3:
+        glu_input, glu_header, label = f"{work}/projected.nersc", "NERSC", f"{ensemble}_{stream}_{cfg}_projected"
+        write_projected(glu_input, links, plaq_raw, cfg)
+    else:
+        glu_input, glu_header, label = raw, "MILC", f"{ensemble}_{stream}_{cfg}"
+    del links
     time_read = perf_counter() - s
 
     #GLU INPUT CARD: GLU's own Coulomb template with our values
-    values = {"MODE": "GAUGE_FIXING", "HEADER": "MILC", "GFTYPE": "COULOMB", "STORAGE": "NERSC_NCxNC", "RANDOM_TRANSFORM": "NO",
-              "DIM_0": GLs, "DIM_1": GLs, "DIM_2": GLs, "DIM_3": GLt, "CONFNO": cfg, "SEED": cfg, "CONFIG_INFO": f"{ensemble}_{stream}_{cfg}",
+    values = {"MODE": "GAUGE_FIXING", "HEADER": glu_header, "GFTYPE": "COULOMB", "STORAGE": "NERSC_NCxNC", "RANDOM_TRANSFORM": "NO",
+              "DIM_0": GLs, "DIM_1": GLs, "DIM_2": GLs, "DIM_3": GLt, "CONFNO": cfg, "SEED": cfg, "CONFIG_INFO": label,
               "ACCURACY": glu_accuracy, "MAX_ITERS": glu_max_iters, "GF_TUNE": glu_gf_tune}
     card = subprocess.run([glu_binary, "--autoin=COULOMB"], check=True, capture_output=True, text=True).stdout
     for name, value in values.items():
@@ -165,7 +194,7 @@ def fix_cfg(cfg):
     #GLU
     s = perf_counter()
     with open(f"{work}/glu.log", "w") as f:
-        subprocess.run([glu_binary, "-i", "coulomb.in", "-c", raw, "-o", tmp], cwd=work, stdout=f, stderr=subprocess.STDOUT,
+        subprocess.run([glu_binary, "-i", "coulomb.in", "-c", glu_input, "-o", tmp], cwd=work, stdout=f, stderr=subprocess.STDOUT,
                        check=True, timeout=ensembles[ensemble]["glu_timeout"])
     time_glu = perf_counter() - s
 
@@ -179,6 +208,7 @@ def fix_cfg(cfg):
         assert float(accuracy) <= 10.0**(-glu_accuracy), f"time slice {t} stopped at accuracy {accuracy}"
         iterations += int(n_iter)
         restarts += int(n_restart)
+    assert "Unequal" not in log, f"GLU read other links than those of {glu_input} (checksum, plaquette or link trace)"
     assert "(FACG) routines" in log and f"using {glu_threads} thread(s)" in log, "GLU did not run FACG with the expected threads"
     assert sorted(int(row[0]) for row in slices) == list(range(GLt)), f"only {len(slices)} of {GLt} time slices converged"
 
@@ -189,11 +219,13 @@ def fix_cfg(cfg):
     plaq = plaquette(links)
     su3 = max(abs(u @ u.conj().swapaxes(-1, -2) - np.eye(3)).max() for u in links)
     time_check = perf_counter() - s
-    text = (f"theta {theta.mean():.3e} (worst slice {theta.max():.3e}), plaq raw {plaq_raw:.12f} fixed {plaq:.12f}, |U U^dag - 1| {su3:.1e}, "
-            f"iterations {iterations}, restarts {restarts}, read raw {time_read:.1f} s, GLU {time_glu:.1f} s, check {time_check:.1f} s")
+    text = (f"project_su3 {project_su3}, theta {theta.mean():.3e} (worst slice {theta.max():.3e}), plaq raw {plaq_raw:.12f} fixed {plaq:.12f}, |U U^dag - 1| {su3:.1e}, "
+            f"iterations {iterations}, restarts {restarts}, read {time_read:.1f} s, GLU {time_glu:.1f} s, check {time_check:.1f} s")
     assert theta.max() <= theta_max and abs(plaq - plaq_raw) <= plaq_diff_max and su3 <= su3_max, f"check failed: {text}"      # also stops on nan
 
     os.rename(tmp, fixed)
+    if project_su3:
+        os.remove(glu_input)
     record(cfg, "FIXED", text)
 
 with open(args.cfgs) as f:

@@ -192,7 +192,7 @@ ovr_note = (f"fixingOVR(gauge_dir={delta_params.gauge_fix_dir}, "
                   f"relax_boost={delta_params.gauge_fix_relax_boost}, tolerance={delta_params.gauge_fix_tolerance}, "
                   f"reunit_interval={delta_params.gauge_fix_reunit_interval}, stopWtheta={delta_params.gauge_fix_stopWtheta})")
 if gauge_format == "nersc":
-    gauge_fix_note = ("Coulomb gauge fixing of the unsmeared links with GLU (commit c159bbf, Fourier accelerated conjugate gradient, every time slice to accuracy 1e-14), "
+    gauge_fix_note = ("Coulomb gauge fixing of the unsmeared links, projected to SU(3) as in PyQUDA's reader, with GLU (commit c159bbf, Fourier accelerated conjugate gradient, every time slice to accuracy 1e-14), "
                       "done offline on Riker by 2pt_production/riker/gauge_fixing/riker_gauge_fix_glu; the job reads its NERSC file (double precision) from ")
 if gauge_format == "milc":
     gauge_fix_note = (f"Coulomb gauge fixing of the unsmeared links by overrelaxation, {ovr_note}, done offline on Frontier by "
