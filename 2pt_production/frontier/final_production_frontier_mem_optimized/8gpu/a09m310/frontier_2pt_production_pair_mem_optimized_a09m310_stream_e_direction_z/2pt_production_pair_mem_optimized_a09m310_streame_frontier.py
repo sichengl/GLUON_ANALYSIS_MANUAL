@@ -79,6 +79,14 @@ latt_info = delta_params.make_latt_info()
 if latt_info.mpi_rank == 0:
     print({**delta_params.make_run_parameters(n, t_src, x_src, y_src, z_src), "tsep_max": delta_params.tsep_max, "boost_direction": boost_direction})
 dirac = delta_params.make_dirac(latt_info)
+#NU_POST (2026-12-22, user; Frontier test 6211900 on cfg 204: solves -14.5 % per source, same memory, output equal to solver precision).
+#nu_post = smoothing sweeps after every coarse correction, one entry per level: [fine grid, middle level, coarsest level, unused, unused].
+#PyQUDA sets 8 on every level. Here the middle level gets 4 and the fine grid keeps 8 (the coarsest level has no smoother: its entry is not used).
+#QUDA reads the values when the multigrid is built (first loadGauge). The smoother keeps nu_post work vectors, so this needs no extra GPU memory.
+nu_post = list(dirac.multigrid.param.nu_post)      # PyQUDA's [8, 8, 8, 8, 8]
+nu_post[1] = 4                                      # the middle level
+dirac.multigrid.param.nu_post = nu_post
+core.getLogger().info(f"MULTIGRID PARAMS blocks {delta_params.multigrid} nu_pre {dirac.multigrid.param.nu_pre} nu_post {dirac.multigrid.param.nu_post} coarse_solver_tol {dirac.multigrid.param.coarse_solver_tol} coarse_solver_maxiter {dirac.multigrid.param.coarse_solver_maxiter} setup_maxiter_refresh {dirac.multigrid.param.setup_maxiter_refresh}")      # the values in use, for the log
 
 
 #======== gamma matrices, epsilon tensor, containers (cupy arrays: after core.init) ========

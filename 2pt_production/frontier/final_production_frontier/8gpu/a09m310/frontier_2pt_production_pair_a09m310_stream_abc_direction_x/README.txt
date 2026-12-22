@@ -30,8 +30,14 @@ CHECKED WITHOUT A GPU (2026-12-21, scratchpad abc/)
 NOT CHECKED
     anything on a GPU; the six folders on Frontier; Flux with STREAM per run; write permission of the gauge_<s>_coulomb folders (gauge fixing).
 
+NU_POST [8, 4, 8] (2026-12-22, user)
+    The main sets nu_post [8, 4, 8, 8, 8] after make_dirac (the block of the Frontier a06 mains) and logs MULTIGRID PARAMS. Frontier test
+    6211900 (cfg 204, stream e, 16 sources): median solves 14.85 -> 12.69 s per source (-14.5 %), GCR iterations 14.5 -> 13.0, the same
+    memory, the 11576 correlators equal to 1.4e-6 (solver precision). Output names and everything else unchanged.
+    Main before: md5 e8db5d8f.
+
 FILES (md5, first 8 characters; in brackets the stream e file it was made from)
-    e8db5d8f  2pt_production_pair_a09m310_streamabc_frontier.py   (553369e4)
+    84b6e526  2pt_production_pair_a09m310_streamabc_frontier.py   (553369e4)
     ef335344  2pt_production_pair_a09m310_streamabc_frontier.sh   (8a4ab542)
     86169bf4  coulomb_smearing_boost_direction.py   (86169bf4)
     d21c20c2  setup_2pt_production_pair_a09m310_streamabc_frontier.py   (b67d1da0)

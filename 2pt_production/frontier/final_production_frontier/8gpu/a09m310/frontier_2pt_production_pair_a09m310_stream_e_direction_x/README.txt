@@ -62,8 +62,14 @@ CFG LIST FROM THE GAUGE-FIXED FILES (2026-12-21, user)
     so fix a stream before its 2pt jobs and size the last job from the count. cfg_first stays 204: every cfg from 204 on keeps its source
     positions; the cfgs below 204 continue the pattern backwards. Setup before: md5 b67d1da0.
 
+NU_POST [8, 4, 8] (2026-12-22, user)
+    The main sets nu_post [8, 4, 8, 8, 8] after make_dirac (the block of the Frontier a06 mains) and logs MULTIGRID PARAMS. Frontier test
+    6211900 (cfg 204, stream e, 16 sources): median solves 14.85 -> 12.69 s per source (-14.5 %), GCR iterations 14.5 -> 13.0, the same
+    memory, the 11576 correlators equal to 1.4e-6 (solver precision). Output names and everything else unchanged.
+    Main before: md5 553369e4.
+
 FILES (md5, first 8 characters)
-    553369e4  2pt_production_pair_a09m310_streame_frontier.py
+    d17aef4c  2pt_production_pair_a09m310_streame_frontier.py
     8a4ab542  2pt_production_pair_a09m310_streame_frontier.sh
     86169bf4  coulomb_smearing_boost_direction.py
     d310cc42  setup_2pt_production_pair_a09m310_streame_frontier.py
