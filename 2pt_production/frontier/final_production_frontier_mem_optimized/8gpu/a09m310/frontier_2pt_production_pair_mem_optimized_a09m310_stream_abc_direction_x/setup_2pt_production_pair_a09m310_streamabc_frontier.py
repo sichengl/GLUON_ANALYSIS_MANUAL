@@ -33,7 +33,7 @@ delta_params.clover_coeff_t = 1.04243
 delta_params.clover_coeff_r = 1.04243
 delta_params.multigrid = [[4, 4, 4, 4], [2, 2, 2, 2]]
 
-#Coulomb gauge fixing by overrelaxation, then one HYP step
+#Coulomb gauge fixing by overrelaxation, one HYP step, then the same gauge fixing of the HYP links
 delta_params.gauge_fix_Nsteps = 80000
 delta_params.gauge_fix_verbose_interval = 500
 delta_params.gauge_fix_relax_boost = 1.7
@@ -184,7 +184,8 @@ gauge_fix_note = (f"Coulomb gauge fixing of the unsmeared links by overrelaxatio
                   f"relax_boost={delta_params.gauge_fix_relax_boost}, tolerance={delta_params.gauge_fix_tolerance}, "
                   f"reunit_interval={delta_params.gauge_fix_reunit_interval}, stopWtheta={delta_params.gauge_fix_stopWtheta}), done offline on Frontier by "
                   "2pt_production/frontier/gauge_fixing_frontier/frontier_gauge_fix; the job reads its MILC file (single precision) from "
-                  "<ensemble>/gauge_<stream>_coulomb and runs the same fixingOVR once more (a few steps); theta <= 2e-6; before HYP")
+                  "<ensemble>/gauge_<stream>_coulomb and runs the same fixingOVR once more (a few steps); theta <= 2e-6; before HYP. "
+                  "After the HYP step the HYP links are fixed again with the same fixingOVR, theta <= 2e-6: the solver and the source and sink smearing use this field")
 momentum_note = ("sink phase exp(-2 pi i p.(x - x_src)/L) (conjugate of PyQUDA MomentumPhase): the pair names and pf_list give the physical sink "
                  "momentum p_f of every pair (pf_list; each pair is the group pf_<x>_<y>_<z>_pi_<x>_<y>_<z>); the quarks are boosted toward physical +z, so +pz has the best overlap")
 source_note = (f"spatial sources contracted: for every t_src, mean over the {n_spatial_src} positions x_src_list x y_src_list x z_src_list, weighted by "

@@ -200,7 +200,7 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
         core.getLogger().info(f"SKIP CFG #{cfg}: Coulomb gauge fixing stopped at theta {theta:.3e} after {delta_params.gauge_fix_Nsteps} steps")
         continue                                    # theta is an allreduce, so every rank skips the same cfg
 
-    #HYP on the gauge-fixed links: HYP is gauge covariant, so the propagators live in the same Coulomb gauge as the smearing
+    #HYP on the gauge-fixed links
     deviceSynchronize()
     s = perf_counter()
     gauge_hyp = gauge.copy()
@@ -212,6 +212,20 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
     deviceSynchronize()
     core.getLogger().info(f"plaq_hyp_after = {gauge_hyp.plaquette()}")
     core.getLogger().info(f"HYP SMEAR: {perf_counter() - s} secs")
+
+    #COULOMB GAUGE FIXING of the HYP links (2026-12-22, user): HYP moves the links out of Coulomb gauge. The solver and the source and sink smearing
+    #use this field. Six-arm test (stream e, z, 48 cfgs, arm F against arm A): smaller errors, the same effective masses at later times
+    deviceSynchronize()
+    s = perf_counter()
+    gauge_hyp.fixingOVR(gauge_dir=delta_params.gauge_fix_dir, Nsteps=delta_params.gauge_fix_Nsteps, verbose_interval=delta_params.gauge_fix_verbose_interval,
+                        relax_boost=delta_params.gauge_fix_relax_boost, tolerance=delta_params.gauge_fix_tolerance,
+                        reunit_interval=delta_params.gauge_fix_reunit_interval, stopWtheta=delta_params.gauge_fix_stopWtheta)
+    theta = coulomb_gauge_theta(latt_info, gauge_hyp)
+    deviceSynchronize()
+    core.getLogger().info(f"COULOMB GAUGE FIXING (after HYP): {perf_counter() - s} secs, theta {theta:.3e}")
+    if theta > 2e-6:
+        core.getLogger().info(f"SKIP CFG #{cfg}: Coulomb gauge fixing after HYP stopped at theta {theta:.3e} after {delta_params.gauge_fix_Nsteps} steps")
+        continue                                    # theta is an allreduce, so every rank skips the same cfg
 
     #LOAD GAUGE (also builds the multigrid setup)
     release_cupy_cache()
