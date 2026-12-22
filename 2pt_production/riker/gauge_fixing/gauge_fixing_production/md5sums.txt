@@ -1,5 +1,0 @@
-7eaf29726f897ce8cfb349dee3682e20  README.txt
-33c3a1f5157ec193a55edafa5bb2c87f  compare_glu_simple.py
-d5be6f4d7673667f23c7087f9f7f2716  glu_simple.py
-ca2f08790d4fd62282cd7a7fa2ee521a  glu_simple.sh
-86893b8b7ca5bfb061ed411ec8c76e77  setup_glu_simple.py
