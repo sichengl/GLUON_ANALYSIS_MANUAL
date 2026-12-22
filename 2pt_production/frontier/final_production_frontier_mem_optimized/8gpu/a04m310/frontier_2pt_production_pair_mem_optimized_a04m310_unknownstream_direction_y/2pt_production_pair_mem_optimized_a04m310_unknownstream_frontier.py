@@ -88,6 +88,7 @@ gamma_list, gamma_names = delta_params.make_gamma_list()                   # the
 if boost_direction == "y":
     gamma_list[2] = -gamma_list[2]
     gamma_names[2] = "G2G5"
+time_reflection_note = time_reflection_note.replace("G3G5", gamma_names[2])      # the third interpolator of this direction (z: G3G5, x: G1G5, y: G2G5)
 G4, G5, charge = gamma.gamma(8), gamma.gamma(15), gamma.gamma(10)     # g4, g5 and C = g2 g4, in PyQUDA's DeGrand-Rossi convention
 #the gamma factors of every interpolator, made once here (after the DIRECTION line above, so that G2G5 has its sign), 2026-12-21:
 #sink (C Gamma, G5 Gamma) and source (Gamma_bar G5, -Gamma_bar C) with Gamma_bar = G4 Gamma^dagger G4. The proton source diquark -Gamma_bar C
@@ -461,7 +462,7 @@ for i_cfg, cfg in tqdm(enumerate(measurement_list),desc=f"Processing cfgs"):
                         f.attrs["time_reflection"] = "pt2_backward[..., tsep] = s_a s_b pt2_forward[..., tsep] for tsep >= 1: " + time_reflection_note
                         f.attrs["propagator"] = f"prop1 smeared with boost -k and prop2 with +k, at source and sink (quarks boosted toward physical +{boost_direction})"
                     else:
-                        f.attrs["diquark"] = "C Gamma_sink at the sink, C Gamma_source at the source (equal to -Gamma_bar_source C for G5 and G5G4, an overall sign)"
+                        f.attrs["diquark"] = "C Gamma_sink at the sink, -Gamma_bar_source C at the source, Gamma_bar = G4 Gamma^dagger G4"
                         f.attrs["how_to_project"] = ("NOT projected. Positive parity: C_forward(tsep) = sum_kl parity_p[k,l] M[l,k] with M = pt2_forward, "
                                                      "C_backward(tsep) = -sum_kl parity_m[k,l] M[l,k] with M = pt2_backward, l = dirac_sink, k = dirac_source. "
                                                      "Antiperiodic sign already applied. pt2_backward[..., 0] is the source slice projected with parity_m: do not use it. "
