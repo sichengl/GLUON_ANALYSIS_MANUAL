@@ -170,6 +170,7 @@ for name in os.listdir(gauge_dir):
     head, dot, tail = name.rpartition(".")
     if head == gauge_name and tail.isdigit():
         found[int(tail)] = os.path.getsize(os.path.join(gauge_dir, name))
+found = {cfg: size for cfg, size in found.items() if cfg == int(os.environ["TEST_CFG"])}      # TEST: other files of the folder may still be arriving
 not_complete = sorted((cfg, size) for cfg, size in found.items() if size < gauge_file_bytes)
 assert not not_complete, f"{len(not_complete)} gauge files are smaller than {gauge_file_bytes} bytes (still being copied?), e.g. (cfg, bytes) {not_complete[:5]}"
 cfg_list = np.array([cfg for cfg in sorted(found) if cfg >= delta_params.cfg_first])

@@ -94,7 +94,7 @@ if test_precondition_single:      # TEST: arm C
     from pyquda.enum_quda import QudaPrecision
     dirac.setPrecision(precondition=QudaPrecision.QUDA_SINGLE_PRECISION)
     assert dirac.invert_param.cuda_prec_precondition == QudaPrecision.QUDA_SINGLE_PRECISION and dirac.multigrid.param.precision_null[0] == QudaPrecision.QUDA_SINGLE_PRECISION, "TEST: the precision was not set"
-core.getLogger().info(f"TEST ARM {test_arm}: preconditioner precision {dirac.invert_param.cuda_prec_precondition}, null vectors {dirac.multigrid.param.precision_null[:3]}, tol {delta_params.tol}, mrhs {delta_params.mrhs}, third setup pass {test_third_pass}")
+core.getLogger().info(f"TEST ARM {test_arm}: preconditioner precision {getattr(getattr(dirac, 'invert_param', None), 'cuda_prec_precondition', 'not readable')}, null vectors {getattr(dirac.multigrid.param, 'precision_null', ['not readable'])[:3]}, tol {delta_params.tol}, mrhs {delta_params.mrhs}, third setup pass {test_third_pass}")
 core.getLogger().info(f"MULTIGRID n_block_ortho {dirac.multigrid.param.n_block_ortho}")      # the value in use, for the log
 core.getLogger().info(f"MULTIGRID PARAMS blocks {delta_params.multigrid} nu_pre {dirac.multigrid.param.nu_pre} nu_post {dirac.multigrid.param.nu_post} coarse_solver_tol {dirac.multigrid.param.coarse_solver_tol} coarse_solver_maxiter {dirac.multigrid.param.coarse_solver_maxiter} setup_maxiter_refresh {dirac.multigrid.param.setup_maxiter_refresh}")      # the values in use, for the log
 

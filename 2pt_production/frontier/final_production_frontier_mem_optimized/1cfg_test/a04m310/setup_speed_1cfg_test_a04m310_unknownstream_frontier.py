@@ -15,10 +15,10 @@ delta_params.cfg_first = 1002                              # the first cfg of th
 delta_params.cfg_step = 6
 
 #sources of the first cfg; they move by temporal_shift and spatial_shift from one cfg to the next
-delta_params.t_base = np.array([0])      # TEST: 1 t_src
-delta_params.x_base = np.array([0])      # TEST
-delta_params.y_base = np.array([0])      # TEST
-delta_params.z_base = np.arange(0, delta_params.GLs, delta_params.GLs//4)     # TEST: 4 z, 4 sources in all
+delta_params.t_base = np.array([7])      # TEST: 1 t_src, on the second GPU (local time 1); cfg 1002 is the first cfg, so nothing is shifted
+delta_params.x_base = np.array([5])      # TEST: not 0, so that a wrong source phase shows
+delta_params.y_base = np.array([11])      # TEST
+delta_params.z_base = 3 + np.arange(0, delta_params.GLs, delta_params.GLs//4)     # TEST: z 3 19 35 51, 4 sources in all
 checkpoint_every = 2      # TEST: one checkpoint in the run, to see what it costs
 
 #QUDA: grid of 32 GPUs along t, clover Wilson Dirac operator, multigrid solver
@@ -171,6 +171,7 @@ for name in os.listdir(gauge_dir):
     head, dot, tail = name.rpartition(".")
     if head == gauge_name and tail.isdigit():
         found[int(tail)] = os.path.getsize(os.path.join(gauge_dir, name))
+found = {cfg: size for cfg, size in found.items() if cfg == int(os.environ["TEST_CFG"])}      # TEST: other files of the folder may still be arriving
 not_complete = sorted((cfg, size) for cfg, size in found.items() if size < gauge_file_bytes)
 assert not not_complete, f"{len(not_complete)} gauge files are smaller than {gauge_file_bytes} bytes (still being copied?), e.g. (cfg, bytes) {not_complete[:5]}"
 cfg_list = np.array([cfg for cfg in sorted(found) if cfg >= delta_params.cfg_first])

@@ -47,6 +47,12 @@ export LD_PRELOAD=/opt/cray/pe/mpich/8.1.31/gtl/lib/libmpi_gtl_hsa.so      # as 
 unset HIP_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES                          # the GCD of each rank comes from Slurm only (ROCR_VISIBLE_DEVICES)
 cd "$RUNDIR" || exit 1
 
+# the two PyQUDA calls the new code needs: arms B to F use invertMultiSrc, arm C setPrecision
+PYQUDA_DIR=$(python3 -c "import importlib.util as u; print(u.find_spec('pyquda').submodule_search_locations[0])")
+for name in invertMultiSrc setPrecision; do
+    grep -rqE "def $name\b" "$PYQUDA_DIR" --include='*.py' && echo "PyQUDA has $name" || echo "WARNING: PyQUDA has no $name"
+done
+
 # the gauge file must be there (the setup reads the TEST variables, so they are set for this check too)
 export TEST_CFG=${TEST_CFG:-1002} TEST_ARM=A TEST_OUTPUT_DIR=$OUT/arm_A TEST_QUDA_RESOURCE_PATH=$OUT/quda_cache_A
 GAUGE=$(python3 -c "from ${SETUP%.py} import cfg_list, gauge_file_prefix; print(f'{gauge_file_prefix}.{cfg_list[0]}')")
@@ -57,11 +63,11 @@ echo "gauge file $GAUGE"
 ( while true; do rocm-smi --showmeminfo vram --csv 2>/dev/null | awk -F, -v t=$(date +%s) '/^card/ {print t "," $1 "," $NF}'; sleep 2; done ) > "$OUT/gpu_mem.csv" &
 MONITOR=$!
 
-# one arm: its own output folder and tuning cache. An arm that hangs is stopped after its limit (minutes); no arm starts later than 95 minutes into the job
+# one arm: its own output folder and tuning cache. An arm that hangs is stopped after its limit (minutes); no arm starts later than 90 minutes into the job
 run_arm() {
     ARM=$1; SCRIPT=$2; DIRECTION=$3; LIMIT=$4
     export QUDA_ENABLE_DEVICE_MEMORY_POOL=${5:-0}      # 0 = off (production), 1 = on
-    [ $SECONDS -lt 5700 ] || { echo "arm $ARM not started: $((SECONDS / 60)) minutes are used"; return; }
+    [ $SECONDS -lt 5400 ] || { echo "arm $ARM not started: $((SECONDS / 60)) minutes are used"; return; }
     export TEST_ARM=$ARM TEST_OUTPUT_DIR=$OUT/arm_$ARM TEST_QUDA_RESOURCE_PATH=$OUT/quda_cache_$ARM
     mkdir -p "$TEST_OUTPUT_DIR" "$TEST_QUDA_RESOURCE_PATH"
     if [ -f "$SEED_CACHE/tunecache.tsv" ]; then cp "$SEED_CACHE/tunecache.tsv" "$TEST_QUDA_RESOURCE_PATH"/; else echo "no tunecache.tsv in $SEED_CACHE: arm $ARM tunes"; fi

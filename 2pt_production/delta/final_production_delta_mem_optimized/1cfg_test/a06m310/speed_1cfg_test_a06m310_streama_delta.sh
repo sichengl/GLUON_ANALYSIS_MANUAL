@@ -1,7 +1,8 @@
 #!/bin/bash
 #SBATCH --account=biqz-delta-gpu
-#SBATCH --partition=gpuA100x4-interactive
-#SBATCH --time=00:58:00
+#SBATCH --partition=gpuA100x4
+#SBATCH --time=01:30:00
+#SBATCH --exclude=gpua005,gpua046,gpua053,gpua068,gpua084
 #SBATCH --nodes=2
 #SBATCH --ntasks-per-node=4
 #SBATCH --cpus-per-task=16
@@ -63,11 +64,12 @@ echo "gauge file $GAUGE"
 MONITOR=$!
 
 # one arm: its own output folder and tuning cache, then the production srun line on cfg_list[0] (--icfg 0 --n 1). An arm that hangs is stopped after 20 minutes, or
-# 3 minutes before the end of the job, so that the comparison still runs
+# 5 minutes before the end of the job, so that the comparison still runs
 run_arm() {
     ARM=$1; SCRIPT=$2; DIRECTION=$3
     export QUDA_ENABLE_DEVICE_MEMORY_POOL=${4:-0}      # 0 = off (production), 1 = on
-    LEFT=$((55 - SECONDS / 60)); [ $LEFT -lt 20 ] || LEFT=20
+    LEFT=$((85 - SECONDS / 60))      # minutes left, 5 of them for the comparison
+    [ $LEFT -lt 20 ] || LEFT=20
     [ $LEFT -ge 6 ] || { echo "arm $ARM not started: $((SECONDS / 60)) minutes are used"; return; }
     export TEST_ARM=$ARM
     export TEST_OUTPUT_DIR=$OUT/arm_$ARM
