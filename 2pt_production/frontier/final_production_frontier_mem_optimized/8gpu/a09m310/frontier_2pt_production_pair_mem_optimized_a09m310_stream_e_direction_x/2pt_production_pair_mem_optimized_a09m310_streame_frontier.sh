@@ -38,14 +38,16 @@ cp "$0" "$RUNDIR/$SUBMIT" || cp "$SUBMIT" "$RUNDIR/$SUBMIT"      # $0 is the cop
 ln -s "$SLURM_SUBMIT_DIR/logs/pt2_pair_mem_optimized_a09m310_streame_frontier_direction_x_flux_${SLURM_JOB_ID}.out" "$SLURM_SUBMIT_DIR/logs/pt2_pair_mem_optimized_a09m310_streame_frontier_direction_x_flux_${SLURM_JOB_ID}.err" "$RUNDIR"/
 date; hostname
 
-# environment (Sergey's PyQUDA build), then Flux and the GPU-aware hwloc it needs to see the GPUs (modules of the Frontier guide's Flux example)
-. /ccs/home/syritsyn/build/frontier/pyquda-2025/env.sh
+# environment: our own PyQUDA build (2026-12-23, user: always the own build), then Flux and the GPU-aware hwloc it needs to see the GPUs (modules of the
+# Frontier guide's Flux example). env.sh unloads other modules and empties PYTHONPATH
+source $HOME/sw/pyquda-own/env.sh
 module load hwloc/2.9.1-gpu flux
 command -v flux > /dev/null || { echo "flux not found after module load"; exit 1; }
 flux --version
 
 # QUDA: the tuning cache is set by core.init(resource_path=quda_resource_path) from the setup file, so QUDA_RESOURCE_PATH is not exported here;
 # its path is read from the setup file only to create the folder and to place the profile files next to the tuning files
+export QUDA_CACHE_DIR=/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/.cache/quda_final_8gcd_own_build      # the tuning cache of the own build, read by the setup
 TUNE_DIR=$(cd "$RUNDIR" && python3 -c "from ${SETUP%.py} import quda_resource_path; print(quda_resource_path)")
 [ -n "$TUNE_DIR" ] || { echo "could not read quda_resource_path from $SETUP"; exit 1; }
 export QUDA_ENABLE_TUNING=1
@@ -53,10 +55,12 @@ export QUDA_PROFILE_OUTPUT_BASE=${TUNE_DIR}/profile_
 export QUDA_ENABLE_P2P=0                  # must stay 0 on Frontier: ROCm IPC gives silent halo errors
 export QUDA_ENABLE_MPS=1                  # one GCD visible per rank: PyQUDA then uses device 0 on every rank
 export QUDA_ENABLE_DEVICE_MEMORY_POOL=0
-export PYTHONPATH=$RUNDIR:$PYTHONPATH:/ccs/home/sicheng/packages      # the run folder first, so python imports the copies
+export PYTHONPATH=$RUNDIR      # the run folder only, so python imports the copies (~/packages holds another numpy)
 export CUPY_CACHE_DIR=/lustre/orion/lgt132/scratch/sicheng/cupy_cache/${SLURM_JOB_ID}
 export RUN_TMPDIR=/lustre/orion/lgt132/scratch/sicheng/tmp/${SLURM_JOB_ID}     # TMPDIR of the python runs (set in each run below); Flux itself keeps the node-local /tmp
 mkdir -p $TUNE_DIR $CUPY_CACHE_DIR $RUN_TMPDIR
+# without a tuning cache every run would tune on its own (many minutes on every node): the first job with the own build is one cfg
+[ -s "$TUNE_DIR/tunecache.tsv" ] || [ "$SLURM_NNODES" -eq 1 ] || { echo "no tuning cache in $TUNE_DIR: run one cfg first (one node)"; exit 1; }
 export LD_PRELOAD=/opt/cray/pe/mpich/8.1.31/gtl/lib/libmpi_gtl_hsa.so   # GPU transport layer for Cray MPICH GPU support; harmless with GDR off (GDR hangs intermittently on this build, keep it off)
 export SCRIPT STEP_TIME BOOST_DIRECTION
 

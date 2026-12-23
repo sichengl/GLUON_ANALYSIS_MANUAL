@@ -214,5 +214,7 @@ transfer_note = ("P_f = P_i + q (physical momenta, equal to the labels): source 
 
 #======== path definitions ========
 current_dir = f"/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a06m310_final_production_pair_mem_opt_972src_{stream}_{cluster}_direction_y"      # only the direction-y production writes here: the job script refuses other directions
-quda_resource_path = "/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/.cache/quda_a06m310_final_8gcd"      # ONE tuning cache for every run, started from a copy of the tunecache.tsv of job 6099220 (README.txt) so that no run tunes
+#tuning cache of QUDA. The job script names it (QUDA_CACHE_DIR), because every build of QUDA needs its own: QUDA stops at a cache of another build.
+#Without QUDA_CACHE_DIR: the cache of the jobs submitted before 2026-12-23, which run with Sergey's build
+quda_resource_path = os.environ.get("QUDA_CACHE_DIR", "/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/.cache/quda_a06m310_final_8gcd")
 gauge_file_prefix = f"{gauge_dir}/{gauge_name}"     # gauge file of cfg N: {gauge_file_prefix}.{N}
