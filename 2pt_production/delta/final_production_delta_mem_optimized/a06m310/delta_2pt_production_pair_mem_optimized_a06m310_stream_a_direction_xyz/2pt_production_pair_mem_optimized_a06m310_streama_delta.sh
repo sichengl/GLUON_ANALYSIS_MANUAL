@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --account=biqz-delta-gpu
 #SBATCH --partition=gpuA100x4
-#SBATCH --time=16:00:00
+#SBATCH --time=30:00:00
 #SBATCH --nodes=2
 #SBATCH --ntasks-per-node=4
 #SBATCH --cpus-per-task=16
@@ -9,13 +9,14 @@
 #SBATCH --mem=0
 #SBATCH --exclusive
 #SBATCH --no-requeue
+#SBATCH --exclude=gpua005,gpua046,gpua053,gpua068,gpua084
 #SBATCH -J pt2pairmo_a06_a_xyz
 #SBATCH -o ./logs/pt2_pair_mem_optimized_a06m310_streama_delta_direction_xyz_%A_%a.out
 #SBATCH -e ./logs/pt2_pair_mem_optimized_a06m310_streama_delta_direction_xyz_%A_%a.err
 
 # 2pt production with (p_f, p_i) pairs, memory-optimized version: a06m310 stream a, boost directions x, y and z in one run (JOINT), on Delta. Runs 2pt_production_pair_mem_optimized_a06m310_streama_delta.py with setup_2pt_production_pair_a06m310_streama_delta.py.
-# Submit from this folder:  mkdir -p logs && sbatch --time=16:00:00 --array=<first>-<last> 2pt_production_pair_mem_optimized_a06m310_streama_delta.sh      (first test: --array=0)
-# JOINT: one task measures the boost directions x, y and z of one cfg. Output: current_dir of the setup, one folder per direction, /work/hdd/biqz/sliu54/2pt_production/a06m310_final_production_pair_mem_opt_768src_streama_delta_direction_{x,y,z}
+# Submit from this folder:  mkdir -p logs && sbatch --time=30:00:00 --array=<first>-<last> 2pt_production_pair_mem_optimized_a06m310_streama_delta.sh      (first test: --array=0)
+# JOINT: one task measures the boost directions x, y and z of one cfg. Output: current_dir of the setup, one folder per direction, /work/hdd/biqz/sliu54/2pt_production/a06m310_final_production_pair_mem_opt_1536src_streama_delta_direction_{x,y,z}
 # README.txt: what is computed, the output size, what is checked, and the comments of the earlier versions of this script (times, batches, history).
 
 cd "$SLURM_SUBMIT_DIR"
@@ -25,9 +26,10 @@ SETUP=setup_2pt_production_pair_a06m310_streama_delta.py
 SUBMIT=2pt_production_pair_mem_optimized_a06m310_streama_delta.sh               # name of this file, used for its copy in the run folder
 SMEAR=coulomb_smearing_boost_direction_tchunk.py      # in this folder: the production smearing + sink smearing on nt_chunk time slices at a time
 COMM=../../../../tools/final_production_tools/pt2_comm_tools_pair.py          # the shared TwoPtParams class, imported by the setup (only copy, in 2pt_production/tools/final_production_tools, four levels up from this folder; COMBINED TEST)
+LIST=cfg_list.txt      # the cfgs, one per line; read by the setup. New cfgs only at the end
 
 # fail fast if a file the script imports is missing
-for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM"; do
+for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM" "$LIST"; do
     [ -f "$f" ] || { echo "missing $f in $SLURM_SUBMIT_DIR"; exit 1; }
 done
 
@@ -43,7 +45,7 @@ ulimit -c 0
 # run folder: copies of exactly what runs (python imports these copies), this sbatch script, links to the two log files
 RUNDIR=/projects/biqz/$USER/2pt_production/testruns/pair_mem_optimized_a06m310_streama_delta_direction_xyz_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}      # one run folder per array task
 mkdir -p "$RUNDIR" || exit 1
-cp "$SCRIPT" "$SETUP" "$SMEAR" "$COMM" "$RUNDIR"/ || exit 1
+cp "$SCRIPT" "$SETUP" "$SMEAR" "$COMM" "$LIST" "$RUNDIR"/ || exit 1
 cp "$0" "$RUNDIR/$SUBMIT" || cp "$SUBMIT" "$RUNDIR/$SUBMIT"      # $0 is the copy of this script that Slurm is running
 ln -s "$SLURM_SUBMIT_DIR/logs/pt2_pair_mem_optimized_a06m310_streama_delta_direction_xyz_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}.out" "$SLURM_SUBMIT_DIR/logs/pt2_pair_mem_optimized_a06m310_streama_delta_direction_xyz_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}.err" "$RUNDIR"/
 date; hostname
@@ -65,6 +67,8 @@ ICFG=$SLURM_ARRAY_TASK_ID
 # fail fast if this task's first gauge file is not there (the setup builds the name from gauge_file_prefix and cfg_list)
 GAUGE=$(python -c "from ${SETUP%.py} import cfg_list, gauge_file_prefix; print(f'{gauge_file_prefix}.{cfg_list[$ICFG]}')")
 [ -f "$GAUGE" ] || { echo "missing gauge file $GAUGE"; exit 1; }
+BYTES=$(python -c "from ${SETUP%.py} import gauge_file_bytes; print(gauge_file_bytes)")
+[ "$(stat -c %s "$GAUGE")" -ge "$BYTES" ] || { echo "$GAUGE is not complete ($(stat -c %s "$GAUGE") bytes, at least $BYTES expected)"; exit 1; }
 echo "task $ICFG: gauge file $GAUGE, boost direction $BOOST_DIRECTION"
 # versions, and the modules the script imports, without starting MPI outside srun (importing pyquda calls MPI_Init)
 python -c "import importlib.metadata as m; print(*(f'{p} {m.version(p)}' for p in ['pyquda', 'pyquda-utils', 'cupy-cuda13x', 'mpi4py', 'numpy', 'h5py', 'opt_einsum', 'tqdm']), sep=', ')" || exit 1

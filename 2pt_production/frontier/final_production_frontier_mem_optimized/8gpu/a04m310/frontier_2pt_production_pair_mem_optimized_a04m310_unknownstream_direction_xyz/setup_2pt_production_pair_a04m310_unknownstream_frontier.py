@@ -14,11 +14,11 @@ delta_params.cfg_first = 1002                              # the cfg whose sourc
 delta_params.cfg_step = 6
 
 #sources of the first cfg; they move by temporal_shift and spatial_shift from one cfg to the next
-delta_params.t_base = np.arange(0, delta_params.GLt, 4)      # 48 t_src (2026-12-23, user: 48 x 2 x 2 x 4 for a06m310 and a04m310)
-delta_params.x_base = np.arange(0, delta_params.GLs, delta_params.GLs//2)     # 2 x
-delta_params.y_base = np.arange(0, delta_params.GLs, delta_params.GLs//2)     # 2 y
-delta_params.z_base = np.arange(0, delta_params.GLs, delta_params.GLs//4)     # 4 z      # 48 x 2 x 2 x 4 = 768 sources per cfg; the same positions for the boost directions x, y and z
-checkpoint_every = 4                                     # CHECKPOINT: the sums of a source time (16 positions) are saved after every 4 positions (about 14 minutes)
+delta_params.t_base = np.arange(0, delta_params.GLt, 8)      # 24 t_src (2026-12-24, user: 24 x 4 x 4 x 4 for a06m310 and a04m310)
+delta_params.x_base = np.arange(0, delta_params.GLs, 16)     # 4 x
+delta_params.y_base = np.arange(0, delta_params.GLs, 16)     # 4 y
+delta_params.z_base = np.arange(0, delta_params.GLs, 16)     # 4 z      # 24 x 4 x 4 x 4 = 1536 sources per cfg; the same positions for the boost directions x, y and z
+checkpoint_every = 4                                     # CHECKPOINT: the sums of a source time (64 positions) are saved after every 4 positions (about 13 minutes)
 
 #QUDA: grid of 32 GPUs along t, clover Wilson Dirac operator, multigrid solver
 delta_params.grid_size = [1, 1, 1, 32]                # 4 node(s) x 8 GCDs
@@ -156,7 +156,8 @@ delta_params.fb_index = {"pt2_forward": forward_index, "pt2_backward": backward_
 
 
 #======== cfgs, smearing operators and momentum tables (not in the class) ========
-#the cfgs are the complete gauge files <gauge_name>.<N> in the Frontier gauge folder (a file still being copied stops here)
+#the cfgs are the lines of cfg_list.txt in this folder: job position i (array index, ICFG_START) is line i + 1, whatever files are on the disk. New cfgs are added AT THE END,
+#so that no position ever changes. The job script stops if the gauge file of its cfg is missing or incomplete
 ensemble = "l64192f211b700m00316m0158m188"
 gauge_dir = "/lustre/orion/lgt132/scratch/sicheng/MILC/a04m310/gauge_unknownstream_coulomb"      # fixed with GLU on Riker (own folder: world-shared/DATA/MILC/a04m310 is read only for us)
 gauge_name = f"{ensemble}_nersc" if gauge_format == "nersc" else ensemble      # file name before .<cfg>
@@ -165,15 +166,8 @@ if gauge_format == "nersc":
 if gauge_format == "milc":
     gauge_file_bytes = delta_params.GLs**3 * delta_params.GLt * 4 * 18 * 4 + 96      # single precision links + 96-byte header
 assert os.path.isdir(gauge_dir), f"gauge folder {gauge_dir} does not exist"
-found = {}
-for name in os.listdir(gauge_dir):
-    head, dot, tail = name.rpartition(".")
-    if head == gauge_name and tail.isdigit():
-        found[int(tail)] = os.path.getsize(os.path.join(gauge_dir, name))
-not_complete = sorted((cfg, size) for cfg, size in found.items() if size < gauge_file_bytes)
-assert not not_complete, f"{len(not_complete)} gauge files are smaller than {gauge_file_bytes} bytes (still being copied?), e.g. (cfg, bytes) {not_complete[:5]}"
-cfg_list = np.array(sorted(found))      # every fixed cfg, also those below cfg_first (2026-12-23): their sources continue the pattern backwards
-assert len(cfg_list) > 0, f"no gauge file {gauge_name}.<cfg> in {gauge_dir}"
+cfg_list = np.loadtxt(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cfg_list.txt"), dtype=int, ndmin=1)
+assert len(set(cfg_list)) == len(cfg_list), "cfg_list.txt holds a cfg twice"
 cfg_measure_spacing = 1
 src_phase_sign = -1
 n_spatial_src = len(delta_params.x_base) * len(delta_params.y_base) * len(delta_params.z_base)
@@ -213,7 +207,7 @@ transfer_note = ("P_f = P_i + q (physical momenta, equal to the labels): source 
 
 
 #======== path definitions ========
-current_dir = {d: f"/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a04m310_final_production_pair_mem_opt_768src_{stream}_{cluster}_direction_{d}" for d in "xyz"}      # JOINT: one output folder per direction
+current_dir = {d: f"/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a04m310_final_production_pair_mem_opt_1536src_{stream}_{cluster}_direction_{d}" for d in "xyz"}      # JOINT: one output folder per direction
 #tuning cache of QUDA. The job script names it (QUDA_CACHE_DIR), because every build of QUDA needs its own: QUDA stops at a cache of another build.
 #Without QUDA_CACHE_DIR: the cache of the jobs submitted before 2026-12-23, which run with Sergey's build
 quda_resource_path = os.environ.get("QUDA_CACHE_DIR", "/lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/.cache/quda_a04m310_final_32gcd")

@@ -9,7 +9,7 @@
 
 # 2pt production with (p_f, p_i) pairs, memory-optimized version: a04m310 unknown stream, boost directions x, y and z in one run (JOINT), on Frontier. Runs 2pt_production_pair_mem_optimized_a04m310_unknownstream_frontier.py with setup_2pt_production_pair_a04m310_unknownstream_frontier.py.
 # Submit from this folder:  mkdir -p logs && ICFG_START=0 sbatch --time=12:00:00 -N <4 x cfgs> 2pt_production_pair_mem_optimized_a04m310_unknownstream_frontier.sh      (a second job with --dependency=afterany:<first job id> finishes the cfgs)
-# JOINT: one run measures x, y and z of one cfg; its sums are saved after every 4 positions (CHECKPOINT), so a job that ends loses about 14 minutes. Output: current_dir of the setup, /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a04m310_final_production_pair_mem_opt_768src_unknownstream_frontier_direction_{x,y,z}
+# JOINT: one run measures x, y and z of one cfg; its sums are saved after every 4 positions (CHECKPOINT), so a job that ends loses about 14 minutes. Output: current_dir of the setup, /lustre/orion/lgt132/scratch/sicheng/GLUON_ANALYSIS_MANUAL/2pt_production/a04m310_final_production_pair_mem_opt_1536src_unknownstream_frontier_direction_{x,y,z}
 # README.txt: what is computed, the output size, what is checked, and the comments of the earlier versions of this script (times, batches, history).
 
 cd $SLURM_SUBMIT_DIR
@@ -19,20 +19,21 @@ SETUP=setup_2pt_production_pair_a04m310_unknownstream_frontier.py
 SUBMIT=2pt_production_pair_mem_optimized_a04m310_unknownstream_frontier.sh          # name of this file, used for its copy in the run folder
 SMEAR=coulomb_smearing_boost_direction_tchunk.py      # in this folder: the copy of 2pt_production/tools/coulomb_smearing.py with the boost_direction argument
 COMM=../../../../../tools/final_production_tools/pt2_comm_tools_pair.py       # the shared TwoPtParams class, imported by the setup (only copy, in 2pt_production/tools/final_production_tools)
+LIST=cfg_list.txt      # the cfgs, one per line; read by the setup. New cfgs only at the end
 
 # no default batch: a forgotten ICFG_START would silently rerun batch 0
 [ -n "$ICFG_START" ] || { echo "set ICFG_START, e.g. ICFG_START=0 sbatch $SUBMIT"; exit 1; }
 BOOST_DIRECTION=xyz                               # JOINT: the directions of this run (for the log lines)
 
 # fail fast if a file the script imports is missing
-for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM"; do
+for f in "$SCRIPT" "$SETUP" "$SMEAR" "$COMM" "$LIST"; do
     [ -f "$f" ] || { echo "missing $f in $SLURM_SUBMIT_DIR"; exit 1; }
 done
 
 # run folder: copies of exactly what runs (python imports these copies), this sbatch script, links to the two log files
 RUNDIR=$SLURM_SUBMIT_DIR/runs/pair_mem_optimized_a04m310_unknownstream_frontier_direction_xyz_srun_${SLURM_JOB_ID}
 mkdir -p "$RUNDIR/srun_logs" || exit 1      # one log per cfg
-cp "$SCRIPT" "$SETUP" "$SMEAR" "$COMM" "$RUNDIR"/ || exit 1
+cp "$SCRIPT" "$SETUP" "$SMEAR" "$COMM" "$LIST" "$RUNDIR"/ || exit 1
 cp "$0" "$RUNDIR/$SUBMIT" || cp "$SUBMIT" "$RUNDIR/$SUBMIT"      # $0 is the copy of this script that Slurm is running
 ln -s "$SLURM_SUBMIT_DIR/logs/pt2_pair_mem_optimized_a04m310_unknownstream_frontier_direction_xyz_srun_${SLURM_JOB_ID}.out" "$SLURM_SUBMIT_DIR/logs/pt2_pair_mem_optimized_a04m310_unknownstream_frontier_direction_xyz_srun_${SLURM_JOB_ID}.err" "$RUNDIR"/
 date; hostname
@@ -70,8 +71,9 @@ python3 -c "
 from ${SETUP%.py} import cfg_list, gauge_file_prefix
 for i in range($ICFG_START, min($ICFG_START + $NCFG_JOB, len(cfg_list))): print(i, cfg_list[i], f'{gauge_file_prefix}.{cfg_list[i]}')" > gauge_files.txt || exit 1
 RUN_LIST=""
+BYTES=$(python3 -c "from ${SETUP%.py} import gauge_file_bytes; print(gauge_file_bytes)")
 while read ICFG CFG GAUGE; do
-    if [ -f "$GAUGE" ]; then RUN_LIST="$RUN_LIST $ICFG:$CFG"; else echo "missing gauge file $GAUGE: icfg $ICFG skipped"; fi
+    if [ -f "$GAUGE" ] && [ "$(stat -c %s "$GAUGE")" -ge "$BYTES" ]; then RUN_LIST="$RUN_LIST $ICFG:$CFG"; else echo "missing or incomplete gauge file $GAUGE: icfg $ICFG skipped"; fi
 done < gauge_files.txt
 export RUN_LIST
 # a node without a run is charged for the whole job. Stop before anything starts if this job has more room than runs

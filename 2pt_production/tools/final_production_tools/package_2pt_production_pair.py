@@ -59,7 +59,7 @@ FM = "/lustre2/gluonp0/sliu1/2pt_production"                                    
 A09 = "coulomb_rho4p5z2p25-rho1p5_frac0p8-0_smear"          # a09m310 smearings [4.5, 2.25, 0.8], [1.5, 1.5, 0]
 A06 = "coulomb_rho6p75z3p375-rho2p25_frac0p8-0_smear"       # a06m310 smearings [6.75, 3.375, 0.8], [2.25, 2.25, 0]
 A04 = "m-0.0358_coulomb_rho9z4p5-rho3_frac0p8-0_smear"      # a04m310 mass and smearings [9, 4.5, 0.8], [3, 3, 0]
-SRC = {"a09": (3072, 20, "a09m310", A09), "a06": (972, 30, "a06m310", A06), "a04": (3072, 42, "a04m310", A04)}     # sources per cfg, tsep_max, ensemble, tag
+SRC = {"a09": (3072, 20, "a09m310", A09), "a06": (1536, 30, "a06m310", A06), "a04": (1536, 42, "a04m310", A04)}     # sources per cfg, tsep_max, ensemble, tag (a06, a04: 24 x 4 x 4 x 4 since 2026-12-24)
 
 
 def run_entry(root, cluster, lattice, stream, d):
